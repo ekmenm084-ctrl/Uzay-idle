@@ -1,0 +1,28 @@
+name: "⚖️ Ekonomi ve Denge Ayarı (Idle Balance)"
+description: "Maliyet eğrileri, üretim hızları, çevrimdışı kazanç veya Prestige çarpanlarını ayarlamak için kullanılır."
+title: "[BALANCE] "
+labels: ["type: economy-balance"]
+body:
+  - type: input
+    id: target_asset
+    attributes:
+      label: "Etkilenen Sistem / ScriptableObject"
+      placeholder: "Örn: Extractor_Tier1.asset, CostCalculator, OfflineEarningsCalculator"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Hissedilen Denge Sorunu"
+      description: "Oyun nerede çok yavaşlıyor (duvara çarpıyor) veya çok hızlı bitiyor?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: changes
+    attributes:
+      label: "Mevcut Değer -> Yeni Değer"
+      placeholder: "BaseCost: 50 -> 35, GrowthRate (r): 1.18 -> 1.15"
+    validations:
+      required: true

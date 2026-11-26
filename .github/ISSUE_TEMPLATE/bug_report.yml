@@ -1,0 +1,37 @@
+name: "🐛 Hata Bildirimi (Bug Report)"
+description: "Oyun içi bir çökme, hesaplama hatası, UI kayması veya beklenmeyen davranışı bildirmek için kullanılır."
+title: "[BUG] "
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "Hatanın Özeti"
+      description: "Sorunu kısaca açıklayın."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Adım Adım Tekrar Etme (Steps to Reproduce)"
+      value: |
+        1. `MainColony` sahnesinde Play moduna gir
+        2. '...' butonuna tıkla
+        3. Hatayı gözlemle
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Beklenen vs Gerçekleşen Davranış"
+      placeholder: "Beklenen: Drone rafineriye dönmeliydi. Gerçekleşen: Maden üstünde asılı kaldı."
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Unity Console Hatası / Stack Trace (Varsa)"
+      render: text

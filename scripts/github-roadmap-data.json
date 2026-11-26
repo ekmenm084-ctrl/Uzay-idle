@@ -1,0 +1,302 @@
+{
+  "labels": [
+    { "name": "type: architecture", "color": "5319E7", "description": "Temel sistemler, klasor yapisi, veri modelleri ve altyapi" },
+    { "name": "type: feature", "color": "0E8A16", "description": "Yeni oynanis mekanigi veya oyun ozelligi" },
+    { "name": "type: economy-balance", "color": "FBCA04", "description": "Idle matematigi, maliyet egrileri, uretim hizlari ve denge" },
+    { "name": "type: ui-ux", "color": "1D76DB", "description": "Arayuz panelleri, HUD, dokunmatik kontroller ve kullanici deneyimi" },
+    { "name": "type: art-vfx", "color": "D93F0B", "description": "3D Low-poly modeller, isiklandirma, shader ve partikul efektleri" },
+    { "name": "type: audio", "color": "C2E0C6", "description": "Ses efektleri (SFX), muzik ve AudioMixer" },
+    { "name": "type: optimization", "color": "006B75", "description": "Mobil FPS, bellek (GC), Object Pooling ve pil optimizasyonu" },
+    { "name": "type: bug", "color": "B60205", "description": "Hata bildirimi ve duzeltmeler" },
+    { "name": "type: docs", "color": "0075CA", "description": "Dokumantasyon, GDD ve plan guncellemeleri" },
+    { "name": "priority: critical", "color": "B60205", "description": "Sonraki adimi dogrudan engelleyen kritik gorev" },
+    { "name": "priority: high", "color": "D93F0B", "description": "Mevcut Milestone icin zorunlu yuksek oncelikli gorev" },
+    { "name": "priority: medium", "color": "FBCA04", "description": "Standart gelistirme gorevi" },
+    { "name": "priority: low", "color": "0E8A16", "description": "Cila ve ekstra iyilestirme" },
+    { "name": "area: core-loop", "color": "C5DEF5", "description": "Maden -> Drone -> Rafineri -> Roket ana dongusu" },
+    { "name": "area: persistence", "color": "BFDADC", "description": "Save/Load ve Offline kazanc sistemleri" },
+    { "name": "area: mobile", "color": "FEF2C0", "description": "Android/iOS ekran, dokunmatik ve build surecleri" }
+  ],
+  "milestones": [
+    {
+      "code": "M0",
+      "title": "M0: Repo, Altyapı ve Temel Mimari (v0.1.0-setup)",
+      "description": "Git/GitHub bağlantısını, temiz klasör ağacını (Assets/_Game), BigNumber sayı sistemini, EventBus yapısını ve mobil izometrik URP sahne temelini sıfır hatayla ayağa kaldırmak."
+    },
+    {
+      "code": "M1",
+      "title": "M1: Çekirdek Üretim ve Otonom Drone Döngüsü — Greybox (v0.2.0-core-loop)",
+      "description": "Renkli geometrik bloklarla (Greybox) Maden -> Drone -> Rafineri -> Kargo Roketi -> Para kazanma döngüsünü uçtan uca oynanabilir yapmak."
+    },
+    {
+      "code": "M2",
+      "title": "M2: Ekonomi, Yükseltme ve Darboğaz Matematiği (v0.3.0-economy)",
+      "description": "Kazanılan krediyi harcayıp koloniyi büyütme hissini, x1/x10/xMax toplu satın alma matematiğini ve yeni kuyu/drone kilit açmalarını devreye almak."
+    },
+    {
+      "code": "M3",
+      "title": "M3: Mobil UI / HUD ve Dokunmatik Kontroller (v0.4.0-ui-ux)",
+      "description": "Oyunu mobilde tek başparmakla rahatça oynanabilir, Safe Area uyumlu, okunaklı ve tepkisel bir arayüze kavuşturmak."
+    },
+    {
+      "code": "M4",
+      "title": "M4: Kayıt Sistemi, Çevrimdışı Kazanç ve Kalıcılık (v0.5.0-persistence)",
+      "description": "Yedekli JSON Save/Load sistemini ve oyundan çıkıp dönüldüğünde darboğaz matematiğine göre biriken Offline Kazanç sistemini kurmak."
+    },
+    {
+      "code": "M5",
+      "title": "M5: İlerleme, Araştırma Ağacı ve Gezegen Prestige (v0.6.0-progression)",
+      "description": "Bilim Laboratuvarı araştırmalarını (Tech Tree), Warp Jump (Prestige) mekaniğini, yeni gezegen profillerini ve mikro görev sistemini eklemek."
+    },
+    {
+      "code": "M6",
+      "title": "M6: 3D Low-Poly Görselleştirme, Ses ve Juice Hissiyatı (v0.7.0-polish)",
+      "description": "Low-poly 3D modelleri, lazer/roket VFX efektlerini, yaylanma (Squash & Stretch) animasyonlarını, uçan sayıları ve ses/müzik altyapısını tamamlamak."
+    },
+    {
+      "code": "M7",
+      "title": "M7: Mobil Optimizasyon, Gelir Modeli ve Mağaza Çıkışı (v1.0.0-release)",
+      "description": "Object Pooling, 60 FPS / pil tasarrufu modu, ilk 3 dakika oyuncu rehberi (Tutorial), opsiyonel ödüllü reklam kancaları ve Android APK/AAB çıkışı."
+    }
+  ],
+  "issues": [
+    {
+      "number": 1,
+      "milestone": "M0",
+      "title": "Git, Git LFS ve GitHub Repo Bağlantısının Kurulması",
+      "labels": ["type: architecture", "priority: critical"],
+      "body": "## Amaç\nProjenin sürüm kontrol sistemini (Git + Git LFS) başlatmak ve tüm yol haritasını GitHub üzerinde takip edilebilir hale getirmek.\n\n## Kabul Kriterleri\n- [ ] `.gitignore` ve `.gitattributes` kuralları doğrulandı (`Library/`, `Temp/`, `Logs/` dışarıda bırakıldı)\n- [ ] İlk temiz commit (`Initial commit`) atıldı ve GitHub uzak deposuna gönderildi\n- [ ] `scripts/setup-github.ps1` çalıştırılarak tüm Label, Milestone ve Issue kayıtları oluşturuldu"
+    },
+    {
+      "number": 2,
+      "milestone": "M0",
+      "title": "Unity Klasör Ağacı (Assets/_Game), .asmdef ve Sahne Düzeni",
+      "labels": ["type: architecture", "priority: critical"],
+      "body": "## Amaç\nSpagetti kodu ve yavaş derleme sürelerini önlemek için modüler `Assets/_Game/` klasör hiyerarşisini ve Assembly Definition (`.asmdef`) yapısını kurmak.\n\n## Kabul Kriterleri\n- [ ] `Assets/_Game/{Art,Audio,Data,Prefabs,Scenes,Scripts,Tests}` klasörleri oluşturuldu\n- [ ] `AstroCore.Runtime.asmdef`, `AstroCore.Editor.asmdef` ve `AstroCore.Tests.asmdef` yapılandırıldı\n- [ ] `Boot.unity` ve `MainColony.unity` sahneleri oluşturuldu ve `1080x1920 Portrait` çözünürlüğe ayarlandı"
+    },
+    {
+      "number": 3,
+      "milestone": "M0",
+      "title": "Çekirdek Altyapı: BigNumber, EventBus ve GameBootstrapper",
+      "labels": ["type: architecture", "priority: critical"],
+      "body": "## Amaç\nIdle oyunların temel taşı olan büyük sayı matematiğini (`1.25K`, `4.50M`, `2.10B`, `aa`, `ab`) ve sistemler arası gevşek bağlı haberleşmeyi (`EventBus`) kurmak.\n\n## Kabul Kriterleri\n- [ ] `BigNumber` (`double mantissa + int exponent`) aritmetik ve metin formatlama sınıfı yazıldı\n- [ ] `BigNumber` için EditMode birim testleri yazıldı ve %100 geçti\n- [ ] Merkezi `EventBus` ve başlangıç yöneticisi `GameBootstrapper` oluşturuldu"
+    },
+    {
+      "number": 4,
+      "milestone": "M0",
+      "title": "3D İzometrik Kamera, Gezegen Zemini ve URP Görsel Tabanı",
+      "labels": ["type: art-vfx", "priority: high"],
+      "body": "## Amaç\nVarsayılan Unity görünümünden çıkıp uzay kolonisi atmosferini veren ilk renk paletini, izometrik kamerayı ve URP ışık/Volume ayarlarını yapmak.\n\n## Kabul Kriterleri\n- [ ] Sanat İncili renk paleti (`PaletteSO`) oluşturuldu\n- [ ] Orthographic İzometrik kamera (`Rotation: 35, 45, 0`) kuruldu\n- [ ] Mobil dostu URP Global Volume (Tonemapping + hafif Bloom) ve yönlü ışık ayarlandı"
+    },
+    {
+      "number": 5,
+      "milestone": "M1",
+      "title": "Veri Katmanı: Kaynak, Bina ve Drone ScriptableObject Şemaları",
+      "labels": ["type: architecture", "area: core-loop", "priority: critical"],
+      "body": "## Amaç\nHiçbir oyun verisini koda sabit yazmamak için kaynak, bina ve drone veri kartlarını (`ScriptableObject`) tasarlamak.\n\n## Kabul Kriterleri\n- [ ] `ResourceDefinitionSO`, `BuildingConfigSO` ve `DroneConfigSO` sınıfları yazıldı\n- [ ] İlk test verileri (`Demir Kristali`, `Maden Kuyusu Mk1`, `Rafineri`, `Kargo Rampası`, `Toplayıcı Drone Mk1`) oluşturuldu"
+    },
+    {
+      "number": 6,
+      "milestone": "M1",
+      "title": "Maden Kuyusu (MiningStation) Üretim ve Depo Sistemi",
+      "labels": ["type: feature", "area: core-loop", "priority: critical"],
+      "body": "## Amaç\nGezegen yüzeyinden zamanla ham kristal çıkaran ve kapasitesi dolunca drone bekleyen maden istasyonu mantığını kodlamak.\n\n## Kabul Kriterleri\n- [ ] Zamanlayıcı tabanlı üretim döngüsü ve iç depo sınırı (`MaxCapacity`) eklendi\n- [ ] Drone'ların cevher çekebileceği `ExtractAvailableOre(BigNumber maxAmount)` API'si yazıldı\n- [ ] Greybox maden prefab'ı sahneye yerleştirildi"
+    },
+    {
+      "number": 7,
+      "milestone": "M1",
+      "title": "Otonom Drone State Machine ve Hareket Sistemi",
+      "labels": ["type: feature", "area: core-loop", "priority: critical"],
+      "body": "## Amaç\nÜs, maden kuyuları ve rafineri arasında otonom mekik dokuyan, iskelet animasyonu gerektirmeyen akıcı drone hareket ve durum makinesini kurmak.\n\n## Kabul Kriterleri\n- [ ] Durum makinesi (`IdleAtHub -> FlyToMine -> Harvesting -> FlyToRefinery -> Unloading`) tamamlandı\n- [ ] Havada süzülme (sinüs dalgası) ve uçuş yönüne doğru eğilme (tilt) hareketi eklendi\n- [ ] En dolu madeni seçen görev atama mantığı doğrulandı"
+    },
+    {
+      "number": 8,
+      "milestone": "M1",
+      "title": "Rafineri (RefineryStation) Cevher İşleme Hattı",
+      "labels": ["type: feature", "area: core-loop", "priority: high"],
+      "body": "## Amaç\nDrone'ların getirdiği ham kristalleri işleyerek yüksek değerli enerji külçelerine dönüştüren rafineri istasyonunu oluşturmak.\n\n## Kabul Kriterleri\n- [ ] Ham cevher giriş deposu, işleme süresi ve işlenmiş ürün çıkış deposu kodlandı\n- [ ] İşlenmiş ürünlerin Kargo Roketine aktarımı bağlandı"
+    },
+    {
+      "number": 9,
+      "milestone": "M1",
+      "title": "Kargo Roketi (LaunchpadStation) İhracat ve Satış Döngüsü",
+      "labels": ["type: feature", "area: core-loop", "priority: high"],
+      "body": "## Amaç\nİşlenmiş madenleri yörüngeye ihraç edip koloninin kasasına Galaktik Kredi kazandıran Kargo Roketi döngüsünü tamamlamak.\n\n## Kabul Kriterleri\n- [ ] Yükleme, kalkış, yörüngeye yükselme ve yeni boş roketin iniş döngüsü kodlandı\n- [ ] Her kalkışta taşınan kargo değerinin kredi bakiyesine eklenmesi doğrulandı"
+    },
+    {
+      "number": 10,
+      "milestone": "M2",
+      "title": "EconomyManager ve Gerçek Zamanlı Üretim Hızı (/sn) Takibi",
+      "labels": ["type: economy-balance", "priority: critical"],
+      "body": "## Amaç\nTüm para birimlerini merkezi ve güvenli şekilde yönetmek ve oyuncuya saniye başına kazancını (`/sn`) göstermek.\n\n## Kabul Kriterleri\n- [ ] `TrySpend`, `AddCurrency`, `CanAfford` metotları ve `EventBus` bildirimleri eklendi\n- [ ] Son 5 saniyelik hareketli ortalama ile `/sn` üretim hızı hesaplayıcısı yazıldı"
+    },
+    {
+      "number": 11,
+      "milestone": "M2",
+      "title": "Geometrik Seri CostCalculator (x1, x10, xMax) ve Birim Testleri",
+      "labels": ["type: economy-balance", "priority: high"],
+      "body": "## Amaç\nÜstel maliyet artışını ve döngü kullanmadan O(1) karmaşıklıkta `x1`, `x10`, `xMax` satın alma hesabını kodlamak.\n\n## Kabul Kriterleri\n- [ ] `CostCalculator` geometrik seri toplam ve logaritmik `GetMaxAffordableCount` formülleri yazıldı\n- [ ] EditMode birim testleriyle kenar durumlar (sıfır bakiye, devasa sayılar) doğrulandı"
+    },
+    {
+      "number": 12,
+      "milestone": "M2",
+      "title": "Bina Seviye Yükseltme ve Milestone Çarpan Eşikleri (Lv.10/25/50/100)",
+      "labels": ["type: economy-balance", "priority: high"],
+      "body": "## Amaç\nBinalar seviye atladıkça hız/kapasite artışını ve belirli eşik seviyelerde `x2` üretim sıçraması hissini sağlamak.\n\n## Kabul Kriterleri\n- [ ] Seviye başına büyüme ve `10, 25, 50, 100, 150, 200` eşik çarpanları bağlandı\n- [ ] Sonraki eşiğe kalan ilerleme oranı UI için dışarı açıldı"
+    },
+    {
+      "number": 13,
+      "milestone": "M2",
+      "title": "Yeni Maden Damarı ve Yeni Drone Slotu Kilit Açma (Unlock) Sistemi",
+      "labels": ["type: feature", "area: core-loop", "priority: medium"],
+      "body": "## Amaç\nOyuncunun kazandığı kredilerle haritada yeni maden kuyuları açmasını ve Drone filosunu büyütmesini sağlamak.\n\n## Kabul Kriterleri\n- [ ] Kilitli maden sahası görünümü ve kredi ödeyerek aktif istasyona dönüşme akışı eklendi\n- [ ] Drone Hub üzerinden yeni drone satın alma ve filoya anında katılma eklendi"
+    },
+    {
+      "number": 14,
+      "milestone": "M3",
+      "title": "Mobil Dokunmatik Kamera (Pan + Pinch-to-Zoom) ve Bina Seçimi",
+      "labels": ["type: ui-ux", "area: mobile", "priority: critical"],
+      "body": "## Amaç\nUnity Input System kullanarak hem PC'de fareyle hem mobilde parmakla kaydırılan, yakınlaştırılan ve binaları seçebilen kamera kontrolcüsü yazmak.\n\n## Kabul Kriterleri\n- [ ] Akıcı (sönümlemeli/damped) harita kaydırma, harita sınırı (clamp) ve yakınlaştırma eklendi\n- [ ] UI panellerine dokunulduğunda arkadaki 3D binaların yanlışlıkla seçilmesi engellendi"
+    },
+    {
+      "number": 15,
+      "milestone": "M3",
+      "title": "Üst HUD Barı (Safe Area, Kredi, /sn Üretim, Warp Çekirdeği)",
+      "labels": ["type: ui-ux", "area: mobile", "priority: high"],
+      "body": "## Amaç\nÇentikli mobil ekranlara uyumlu (`Screen.safeArea`) temiz ve okunaklı üst kaynak göstergesini oluşturmak.\n\n## Kabul Kriterleri\n- [ ] `SafeAreaFitter` bileşeni yazıldı\n- [ ] Galaktik Kredi, `/sn` kazanç hızı ve Gezegen/Prestige göstergeleri `EventBus` ile canlı bağlandı"
+    },
+    {
+      "number": 16,
+      "milestone": "M3",
+      "title": "Bina Detay & Yükseltme Alt Çekmecesi (Bottom Sheet) ve x1/x10/xMax Seçici",
+      "labels": ["type: ui-ux", "priority: high"],
+      "body": "## Amaç\nBir istasyona tıklandığında ekranın altından açılan, tek başparmakla rahat kullanılan yükseltme panelini tasarlamak.\n\n## Kabul Kriterleri\n- [ ] Mevcut değer -> Sonraki değer önizlemesi ve Milestone eşik ilerleme çubuğu eklendi\n- [ ] `x1 / x10 / xMax` çarpan seçme düğmeleri ve bakiye yetmiyorsa grileşen satın alma butonu bağlandı"
+    },
+    {
+      "number": 17,
+      "milestone": "M3",
+      "title": "3D Dünya Üstü (World-Space) İlerleme ve Doluluk Çubukları",
+      "labels": ["type: ui-ux", "priority: medium"],
+      "body": "## Amaç\nOyuncunun menü açmadan hangi madenin dolduğunu veya roketin ne zaman kalkacağını tek bakışta görmesini sağlamak.\n\n## Kabul Kriterleri\n- [ ] Kameraya bakan (`Billboard`) hafif World-Space doluluk barları eklendi\n- [ ] Maden deposu %100 dolduğunda görsel uyarı ikonu gösterildi"
+    },
+    {
+      "number": 18,
+      "milestone": "M3",
+      "title": "Dokunmatik Hızlandırma (Tap-to-Boost Overcharge) Mekaniği",
+      "labels": ["type: feature", "area: mobile", "priority: medium"],
+      "body": "## Amaç\nAktif oynayan oyuncuyu ödüllendirmek için binalara dokunulduğunda kısa süreli `x2` üretim hızı veren etkileşimi eklemek.\n\n## Kabul Kriterleri\n- [ ] Dokunuşta geri sayan hızlandırma zamanlayıcısı ve görsel parlama geri bildirimi eklendi"
+    },
+    {
+      "number": 19,
+      "milestone": "M4",
+      "title": "Sürüm Destekli JSON SaveManager ve Yedekli (Backup) Kayıt",
+      "labels": ["type: architecture", "area: persistence", "priority: critical"],
+      "body": "## Amaç\nOyuncunun emeğinin asla kaybolmaması için çökme korumalı (`save.tmp -> save.json` + `save.bak`) kayıt sistemini kurmak.\n\n## Kabul Kriterleri\n- [ ] Tüm bina seviyeleri, açık slotlar, kaynaklar ve UTC çıkış zamanı kaydedilip yükleniyor\n- [ ] `OnApplicationPause`, `OnApplicationQuit` ve 30 saniyede bir otomatik kayıt çalışıyor"
+    },
+    {
+      "number": 20,
+      "milestone": "M4",
+      "title": "Darboğaz Tabanlı OfflineEarningsCalculator Motoru",
+      "labels": ["type: economy-balance", "area: persistence", "priority: critical"],
+      "body": "## Amaç\nOyuncu çevrimdışıyken geçen süreyi koloni darboğazına (`min(Maden, Drone, Rafineri)`) göre adil şekilde kazanca dönüştürmek.\n\n## Kabul Kriterleri\n- [ ] Maksimum çevrimdışı süre sınırı (`MaxOfflineHours`) ve verimlilik katsayısı formüle bağlandı\n- [ ] Negatif veya manipüle edilmiş süre kontrolleri ve birim testleri tamamlandı"
+    },
+    {
+      "number": 21,
+      "milestone": "M4",
+      "title": "Hoş Geldin Komutan Çevrimdışı Kazanç Özet Penceresi (Offline Popup)",
+      "labels": ["type: ui-ux", "area: persistence", "priority: high"],
+      "body": "## Amaç\nOyuna geri dönüldüğünde dışarıda geçen süreyi ve biriken Galaktik Krediyi tatmin edici bir pencerede sunmak.\n\n## Kabul Kriterleri\n- [ ] 60 saniyeden uzun çevrimdışı dönüşlerde özet penceresi açılıyor ve kredi toplanabiliyor"
+    },
+    {
+      "number": 22,
+      "milestone": "M4",
+      "title": "Geliştirici Hata Ayıklama (Debug / Cheat) Paneli",
+      "labels": ["type: architecture", "priority: low"],
+      "body": "## Amaç\nOyun dengesini ve ileri safhaları hızlıca test edebilmek için sadece Editor/Dev Build'de görünen geliştirici paneli eklemek.\n\n## Kabul Kriterleri\n- [ ] `+Kredi`, `+1 Saat Offline Simüle Et`, `Oyun Hızı x5` ve `Kaydı Sıfırla` butonları eklendi\n- [ ] Release build'de tamamen devre dışı kaldığı doğrulandı"
+    },
+    {
+      "number": 23,
+      "milestone": "M5",
+      "title": "Bilim Laboratuvarı ve Kalıcı Araştırma Ağacı (Tech Tree)",
+      "labels": ["type: feature", "priority: high"],
+      "body": "## Amaç\nDrone hızı, kargo kapasitesi, çevrimdışı süre sınırı ve cevher değeri gibi küresel çarpanları açan Araştırma panelini kurmak.\n\n## Kabul Kriterleri\n- [ ] `ResearchNodeSO` veri yapısı, ön koşul kontrolü ve Araştırma UI sekmesi tamamlandı"
+    },
+    {
+      "number": 24,
+      "milestone": "M5",
+      "title": "Koloni Değerlemesi ve Gezegenler Arası Göç (Warp Jump Prestige)",
+      "labels": ["type: feature", "type: economy-balance", "priority: critical"],
+      "body": "## Amaç\nKoloni hedef değere ulaştığında Warp Çekirdeği kazanarak kalıcı gelir çarpanıyla yeni gezegene geçiş (Prestige) döngüsünü kurmak.\n\n## Kabul Kriterleri\n- [ ] Koloni değeri ve kazanılacak Warp Çekirdeği hesaplaması doğrulandı\n- [ ] Gezegen sıfırlama, kalıcı verileri koruma ve yeni gezegeni başlatma akışı tamamlandı"
+    },
+    {
+      "number": 25,
+      "milestone": "M5",
+      "title": "Çoklu Gezegen Profilleri (Kızıl Çöl, Buzul Uydu, Volkanik Kuşak)",
+      "labels": ["type: art-vfx", "type: feature", "priority: medium"],
+      "body": "## Amaç\nHer Warp Jump sonrasında görsel atmosferi, cevher isimleri ve gelir çarpanı değişen gezegen profilleri oluşturmak.\n\n## Kabul Kriterleri\n- [ ] En az 3 farklı `PlanetConfigSO` profili (renk paleti, ışık rengi, cevher seti, çarpan) hazırlandı"
+    },
+    {
+      "number": 26,
+      "milestone": "M5",
+      "title": "Görev ve Başarım Sistemi (Milestones & Quests)",
+      "labels": ["type: feature", "type: ui-ux", "priority: medium"],
+      "body": "## Amaç\nOyuncuya sürekli net kısa vadeli hedefler veren görev çubuğunu ve ödül mekanizmasını eklemek.\n\n## Kabul Kriterleri\n- [ ] Sıralı görev listesi (`QuestDefinitionSO`), ilerleme takibi ve ödül toplama animasyonu eklendi"
+    },
+    {
+      "number": 27,
+      "milestone": "M6",
+      "title": "3D Low-Poly Binalar, Drone Modelleri ve Gezegen Çevre Düzeni",
+      "labels": ["type: art-vfx", "priority: high"],
+      "body": "## Amaç\nGreybox blokları stilize Low-Poly bilim kurgu modelleri, parlayan kristal damarları ve gezegen çevre detaylarıyla değiştirmek.\n\n## Kabul Kriterleri\n- [ ] Maden, Rafineri, Kargo Roketi, Drone Hub ve Drone 3D görünümleri prefab'lara entegre edildi"
+    },
+    {
+      "number": 28,
+      "milestone": "M6",
+      "title": "Görsel Efektler (VFX): Drone Kazım Lazeri, İtici İzleri ve Roket Kalkış Dumanı",
+      "labels": ["type: art-vfx", "priority: high"],
+      "body": "## Amaç\nKoloninin canlı ve enerjik görünmesi için lazer, kıvılcım, uçuş izi (`TrailRenderer`) ve roket egzoz partiküllerini eklemek.\n\n## Kabul Kriterleri\n- [ ] Drone kazım anında lazer + kıvılcım, uçuşta iz ve roket kalkışında duman/ateş efektleri çalışıyor"
+    },
+    {
+      "number": 29,
+      "milestone": "M6",
+      "title": "Oyun Hissiyatı (Game Feel / Juice): Yaylanma Animasyonları ve Uçan Sayılar",
+      "labels": ["type: ui-ux", "type: art-vfx", "priority: medium"],
+      "body": "## Amaç\nHer tıklama, seviye atlama ve satış anına dokunsal ve görsel tatmin (Squash & Stretch, uçan +Kredi yazıları, hafif sarsıntı ve Haptic) katmak.\n\n## Kabul Kriterleri\n- [ ] Bina yükseltmelerinde yaylanma efekti, satışlarda uçan metinler ve mobil titreşim desteği eklendi"
+    },
+    {
+      "number": 30,
+      "milestone": "M6",
+      "title": "Ses Yöneticisi (AudioMixer), Uzay Ambiyansı ve Etkileşim Sesleri (SFX)",
+      "labels": ["type: audio", "priority: medium"],
+      "body": "## Amaç\nOyunun ses dünyasını ve Ayarlar menüsündeki Müzik/SFX ses kontrolünü kurmak.\n\n## Kabul Kriterleri\n- [ ] `MusicVol` ve `SFXVol` parametrelerine sahip `AudioMixer` ve `AudioManager` kuruldu\n- [ ] Buton, yükseltme, lazer, roket kalkışı sesleri ve uzay ambiyans müziği eklendi"
+    },
+    {
+      "number": 31,
+      "milestone": "M7",
+      "title": "Mobil Performans, Object Pooling ve Pil Tasarrufu Optimizasyonu",
+      "labels": ["type: optimization", "area: mobile", "priority: high"],
+      "body": "## Amaç\nSık üretilen UI yazıları ve efektlerde çöp bellek (GC Alloc) oluşumunu sıfırlamak ve mobil cihazlarda serin, akıcı 60 FPS sağlamak.\n\n## Kabul Kriterleri\n- [ ] Uçan sayılar ve partiküller `ObjectPool` üzerinden çalışıyor\n- [ ] SRP Batcher aktif ve Ayarlar menüsünde 30/60 FPS Pil Tasarrufu seçeneği mevcut"
+    },
+    {
+      "number": 32,
+      "milestone": "M7",
+      "title": "İlk 3 Dakika Etkileşimli Oyuncu Rehberi (Onboarding Tutorial)",
+      "labels": ["type: ui-ux", "priority: high"],
+      "body": "## Amaç\nYeni başlayan oyuncuya ilk madeni çalıştırmayı, drone göndermeyi ve ilk yükseltmeyi adım adım gösteren akıcı rehberi hazırlamak.\n\n## Kabul Kriterleri\n- [ ] İlk açılışta devreye giren ve tamamlandığında kayda işlenen 4 adımlı rehber tamamlandı"
+    },
+    {
+      "number": 33,
+      "milestone": "M7",
+      "title": "Opsiyonel Mobil Gelir Altyapısı (Ödüllü Reklam Kancaları & Mağaza)",
+      "labels": ["type: feature", "area: mobile", "priority: low"],
+      "body": "## Amaç\nZorunlu reklam göstermeden, oyuncunun kendi isteğiyle kullanabileceği `2x Offline Kazanç` ve `15 Dk 2x Üretim Hızı` altyapısını (`IAdService`) kurmak.\n\n## Kabul Kriterleri\n- [ ] Test modunda çalışan ödüllü destek butonları ve süre sayacı HUD'a bağlandı"
+    },
+    {
+      "number": 34,
+      "milestone": "M7",
+      "title": "Android Build (APK / AAB), Uygulama İkonu ve v1.0.0 Çıkış Paketi",
+      "labels": ["type: architecture", "area: mobile", "priority: critical"],
+      "body": "## Amaç\nOyunun mağaza ayarlarını (İkon, Paket Adı, IL2CPP, ARM64) tamamlayıp ilk tam sürüm Android paketini üretmek.\n\n## Kabul Kriterleri\n- [ ] Android `APK` / `AAB` hatasız derlendi ve test edildi\n- [ ] `v1.0.0` sürüm etiketi (tag) ve GitHub Release notları yayınlandı"
+    }
+  ]
+}

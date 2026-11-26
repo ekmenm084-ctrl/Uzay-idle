@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fffbf27e62b5ec47bd8200f2c010a20, type: 3}
+  m_Name: Palette_Planet01_RedDust
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Art.ColonyPaletteSO
+  styleStatement: "Stilize low-poly d\u0131\u015F gezegen \xFCss\xFC: s\u0131cak k\u0131z\u0131l-toprak krater zemini, derin uzay laciverti g\xF6lgeler ve parlayan camg\xF6be\u011Fi kristaller."
+  terrainPrimary: {r: 0.72156864, g: 0.3254902, b: 0.21960784, a: 1}
+  terrainSecondary: {r: 0.47843137, g: 0.20392157, b: 0.14901961, a: 1}
+  skyAndShadow: {r: 0.08627451, g: 0.11764706, b: 0.21176471, a: 1}
+  hullPrimary: {r: 0.8627451, g: 0.8901961, b: 0.9254902, a: 1}
+  hullSecondary: {r: 0.24313726, g: 0.2901961, b: 0.36862746, a: 1}
+  droneAccent: {r: 0.9490196, g: 0.6627451, b: 0.23137255, a: 1}
+  crystalGlow: {r: 0.09803922, g: 0.9019608, b: 1, a: 1}
+  crystalHdrIntensity: 2.4
+  keyLightColor: {r: 1, g: 0.9254902, b: 0.83137256, a: 1}
+  ambientSky: {r: 0.23137255, g: 0.30980393, b: 0.47843137, a: 1}
+  ambientEquator: {r: 0.32156864, g: 0.2627451, b: 0.30588236, a: 1}
+  ambientGround: {r: 0.18039216, g: 0.11372549, b: 0.14117648, a: 1}

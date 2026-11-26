@@ -1,0 +1,49 @@
+name: "🚀 Özellik / Sistem Görevi (Feature)"
+description: "Yeni bir oyun mekaniği, mimari modül veya UI ekranı eklemek için kullanılır."
+title: "[FEAT] "
+labels: ["type: feature"]
+body:
+  - type: dropdown
+    id: milestone_phase
+    attributes:
+      label: "İlgili Milestone"
+      options:
+        - "M0: Repo, Altyapı ve Temel Mimari"
+        - "M1: Çekirdek Üretim ve Otonom Drone Döngüsü"
+        - "M2: Ekonomi, Upgrade ve Darboğaz Matematiği"
+        - "M3: Mobil UI / HUD ve Dokunmatik Kontroller"
+        - "M4: Kayıt Sistemi ve Çevrimdışı Kazanç"
+        - "M5: Araştırma Ağacı ve Gezegen Prestige"
+        - "M6: 3D Low-Poly Görsel, VFX ve Ses"
+        - "M7: Mobil Optimizasyon ve Mağaza Çıkışı"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: "Görev Özeti ve Amaç"
+      description: "Bu özellik oyuncuya veya sisteme ne kazandıracak?"
+      placeholder: "Örn: Otonom drone'ların maden kuyusundan cevher alıp rafineriye taşımasını sağlayan durum makinesi..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: "Kabul Kriterleri (Definition of Done)"
+      description: "Bu görevin tamamlanmış sayılması için hangi maddeler doğrulanmalı?"
+      value: |
+        - [ ] Kod `Assets/_Game/Scripts/` altında ilgili modüle eklendi
+        - [ ] Sabit sayılar yerine `ScriptableObject` kullanıldı
+        - [ ] Unity Console üzerinde `0` hata / uyarı var
+        - [ ] Play Mode (veya EditMode birim testi) ile doğrulandı
+        - [ ] `implementation_plan.md` güncellendi
+    validations:
+      required: true
+
+  - type: textarea
+    id: technical_notes
+    attributes:
+      label: "Teknik Notlar / Bağımlılıklar"
+      description: "Etkilenen sınıflar, ScriptableObject'ler veya Event'ler"
