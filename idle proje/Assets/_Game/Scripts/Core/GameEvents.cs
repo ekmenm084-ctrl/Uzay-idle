@@ -30,4 +30,26 @@ namespace AstroCore.Core
             Delta = delta;
         }
     }
+
+    public readonly struct OreDeliveredEvent : IGameEvent
+    {
+        public readonly string ResourceId;
+        public readonly BigNumber Amount;
+
+        public OreDeliveredEvent(string resourceId, BigNumber amount)
+        {
+            ResourceId = resourceId;
+            Amount = amount;
+        }
+    }
+
+    public readonly struct CargoRocketLaunchedEvent : IGameEvent
+    {
+        public readonly BigNumber CargoValue;
+
+        public CargoRocketLaunchedEvent(BigNumber cargoValue)
+        {
+            CargoValue = cargoValue;
+        }
+    }
 }

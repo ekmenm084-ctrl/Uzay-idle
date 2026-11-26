@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Project AstroCore için GitHub Labels, Milestones ve 34 Issue kaydını otomatik kurar.
 

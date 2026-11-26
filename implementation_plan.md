@@ -189,16 +189,16 @@ Aşağıdaki **8 Milestone** ve **34 Issue**, hem buradaki kontrol listemizde he
 ### M1: Çekirdek Üretim ve Otonom Drone Döngüsü — Greybox (`v0.2.0-core-loop`)
 *Hedef: Henüz 3D model aramadan, renkli geometrik bloklarla (Greybox) Maden -> Drone -> Rafineri -> Kargo Roketi -> Para kazanma döngüsünü uçtan uca oynanabilir yapmak.*
 
-- [ ] **Issue #5 — Veri Katmanı: Kaynak, Bina ve Drone `ScriptableObject` Şemaları** (`type: architecture`, `area: core-loop`, `priority: critical`)
+- [x] **Issue #5 — Veri Katmanı: Kaynak, Bina ve Drone `ScriptableObject` Şemaları** (`type: architecture`, `area: core-loop`, `priority: critical`)
   - `ResourceDefinitionSO`, `BuildingConfigSO` ve `DroneConfigSO` sınıflarının yazılması ve ilk test verilerinin (`Demir Kristali`, `Maden Kuyusu Mk1`, `Rafineri`, `Kargo Rampası`) oluşturulması.
-- [ ] **Issue #6 — Maden Kuyusu (`MiningStation`) Üretim ve Depo Sistemi** (`type: feature`, `area: core-loop`, `priority: critical`)
+- [x] **Issue #6 — Maden Kuyusu (`MiningStation`) Üretim ve Depo Sistemi** (`type: feature`, `area: core-loop`, `priority: critical`)
   - Zamanlayıcı tabanlı cevher çıkarma, maksimum iç depo sınırı (depo dolunca üretimin durması — drone taşımasının önemini hissettirmek için) ve cevher teslim alma API'si.
-- [ ] **Issue #7 — Otonom Drone State Machine ve Hareket Sistemi** (`type: feature`, `area: core-loop`, `priority: critical`)
+- [x] **Issue #7 — Otonom Drone State Machine ve Hareket Sistemi** (`type: feature`, `area: core-loop`, `priority: critical`)
   - `DroneController` durum makinesi: `IdleAtHub` → `FlyToMine` → `Harvesting` → `FlyToRefinery` → `Unloading` → tekrar döngü.
   - İskelet animasyonu gerektirmeyen akıcı süzülme (hover sinüs dalgası) ve hareket yönüne doğru hafif öne eğilme (pitch/bank tilt) fiziği.
-- [ ] **Issue #8 — Rafineri (`RefineryStation`) Cevher İşleme Hattı** (`type: feature`, `area: core-loop`, `priority: high`)
+- [x] **Issue #8 — Rafineri (`RefineryStation`) Cevher İşleme Hattı** (`type: feature`, `area: core-loop`, `priority: high`)
   - Drone'ların bıraktığı ham cevheri alıp belirli sürede yüksek değerli işlenmiş enerji külçesine dönüştüren kuyruk ve çıkış deposu sistemi.
-- [ ] **Issue #9 — Kargo Roketi (`LaunchpadStation`) İhracat ve Satış Döngüsü** (`type: feature`, `area: core-loop`, `priority: high`)
+- [x] **Issue #9 — Kargo Roketi (`LaunchpadStation`) İhracat ve Satış Döngüsü** (`type: feature`, `area: core-loop`, `priority: high`)
   - Rafineriden gelen işlenmiş ürünleri yükleyen, kapasitesi dolunca (veya periyodik zamanlayıcıyla) yörüngeye yükselip `EconomyManager`'a toplu Galaktik Kredi kazandıran roket döngüsü.
 
 ---
