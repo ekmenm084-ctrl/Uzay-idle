@@ -1,13 +1,15 @@
 using System;
 using AstroCore.Core;
 using AstroCore.Data;
+using AstroCore.Economy;
+using AstroCore.Mining;
 using UnityEngine;
 
 namespace AstroCore.Buildings
 {
     /// <summary>
     /// Gezegen yüzeyindeki maden kuyusu istasyonu (Issue #6).
-    /// Belirlenen hızda ham kristal üretir; iç deposu dolduğunda drone gelip boşaltana kadar bekler.
+    /// Belirlenen hızda ham kristal üretir; iç deposu dolduğunda veya damar tükendiğinde bekler.
     /// </summary>
     public sealed class MiningStation : MonoBehaviour
     {
@@ -16,6 +18,7 @@ namespace AstroCore.Buildings
         [SerializeField] private ResourceDefinitionSO resourceDefinition;
         [SerializeField, Min(1)] private int level = 1;
         [SerializeField] private bool isUnlocked = true;
+        [SerializeField] private OreVeinDepletion veinDepletion;
 
         [Header("Drone Bağlantı Noktası")]
         [SerializeField] private Transform droneHoverPoint;
@@ -30,7 +33,16 @@ namespace AstroCore.Buildings
         public BigNumber StoredOre => storedOre;
 
         public BigNumber MaxCapacity => config != null ? config.GetCapacityAtLevel(level) : new BigNumber(25);
-        public double ProductionPerSecond => config != null ? config.GetRateAtLevel(level) : 2d;
+
+        public double ProductionPerSecond
+        {
+            get
+            {
+                double baseRate = config != null ? config.GetRateAtLevel(level) : 2d;
+                double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
+                return baseRate * speedMult;
+            }
+        }
 
         public float FillRatio
         {
@@ -59,9 +71,18 @@ namespace AstroCore.Buildings
             OnInventoryChanged?.Invoke(this);
         }
 
+        private void Awake()
+        {
+            if (veinDepletion == null)
+            {
+                veinDepletion = GetComponent<OreVeinDepletion>();
+            }
+        }
+
         private void Update()
         {
             if (!isUnlocked || config == null) return;
+            if (veinDepletion != null && veinDepletion.IsDepleted) return;
 
             BigNumber cap = MaxCapacity;
             if (storedOre >= cap) return;
@@ -90,6 +111,17 @@ namespace AstroCore.Buildings
 
             BigNumber taken = BigNumber.Min(storedOre, maxAmount);
             storedOre -= taken;
+
+            if (veinDepletion != null)
+            {
+                float yieldMult = veinDepletion.ConsumeAndGetYieldMultiplier((float)taken.ToDouble());
+                if (yieldMult > 0f && yieldMult < 1f)
+                {
+                    taken = (taken * yieldMult).Floor();
+                    if (taken <= BigNumber.Zero) taken = BigNumber.One;
+                }
+            }
+
             OnInventoryChanged?.Invoke(this);
             return taken;
         }

@@ -1,0 +1,1531 @@
+using System.Collections.Generic;
+using AstroCore.Art;
+using AstroCore.Buildings;
+using AstroCore.Core;
+using AstroCore.Data;
+using AstroCore.Drones;
+using AstroCore.Economy;
+using AstroCore.Mining;
+using AstroCore.Planets;
+using AstroCore.Rewards;
+using AstroCore.SaveSystem;
+using AstroCore.UI;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+
+namespace AstroCore.EditorTools
+{
+    /// <summary>
+    /// ASTRO DRONE MINER Vertical Slice ve Konsept Ana Menü Kurucusu.
+    /// modeller/ klasöründeki sprite ve konsept görsellerini yükler,
+    /// 6 Gezegeni, Yükseltmeleri, Sandıkları, Hangarı ve birebir konsept Ana Menüyü kurar.
+    /// </summary>
+    public static class VerticalSliceBuilder
+    {
+        private const string MainScenePath = "Assets/_Game/Scenes/MainColony.unity";
+        private const string UiArtFolder = "Assets/_Game/Art/UI";
+
+        [MenuItem("AstroCore/Setup/Build ASTRO DRONE MINER Vertical Slice")]
+        public static void BuildAllMenu()
+        {
+            BuildAll();
+        }
+
+        public static string BuildAll()
+        {
+            EnsureTmpEssentialsImported();
+            ConfigureLandscapePlayerSettings();
+            var sprites = ImportAndLoadUISprites();
+
+            var resources = CreateResources();
+            var planets = CreatePlanets(resources);
+            var upgrades = CreateUpgrades();
+            var crates = CreateCrates();
+            var daily = CreateDailySchedule();
+
+            Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            WireManagers(scene, planets, upgrades, crates, daily);
+            EnsureMiningDepletionComponents(scene);
+            BuildAndWireCanvasUI(scene, planets, crates, sprites);
+
+            EditorSceneManager.SaveScene(scene, MainScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[AstroCore VerticalSlice] Konsept Ana Menü, Hangar, 6 Gezegen ve tüm UI ekranları kuruldu!");
+            return "VERTICAL_SLICE_OK";
+        }
+
+        private static void EnsureTmpEssentialsImported()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))
+            {
+                TMP_PackageResourceImporter.ImportResources(true, false, false);
+            }
+        }
+
+        private static void ConfigureLandscapePlayerSettings()
+        {
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.defaultScreenWidth = 1920;
+            PlayerSettings.defaultScreenHeight = 1080;
+        }
+
+        private static Dictionary<string, Sprite> ImportAndLoadUISprites()
+        {
+            var borders = new Dictionary<string, Vector4>
+            {
+                ["UI_Btn_Bevel"] = new Vector4(32, 32, 32, 32),
+                ["UI_Btn_Blue3D"] = new Vector4(32, 32, 32, 32),
+                ["UI_Btn_Orange3D"] = new Vector4(32, 32, 32, 32),
+                ["UI_Btn_Green3D"] = new Vector4(34, 34, 34, 34),
+                ["UI_Settings_Frame"] = new Vector4(48, 48, 48, 48),
+                ["UI_Pill_Capsule"] = new Vector4(36, 10, 36, 10),
+                ["UI_Quality_Active"] = new Vector4(34, 24, 34, 24),
+                ["UI_Quality_Idle"] = new Vector4(34, 24, 34, 24),
+                ["UI_Card_Neon"] = new Vector4(32, 32, 32, 32),
+                ["UI_Slider_Track"] = new Vector4(14, 4, 14, 4),
+                ["UI_Slider_Fill"] = new Vector4(14, 4, 14, 4),
+                ["Settings_SliderTrack_Exact"] = new Vector4(20, 4, 20, 4),
+                ["Settings_SliderFill_Exact"] = new Vector4(20, 4, 20, 4),
+                ["UI_Dropdown_Box"] = new Vector4(24, 16, 24, 16)
+            };
+
+            var dict = new Dictionary<string, Sprite>();
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { UiArtFolder });
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string fileName = System.IO.Path.GetFileNameWithoutExtension(path);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer != null)
+                {
+                    bool highResExact = fileName == "MainMenu_Backdrop_Exact"
+                        || fileName == "Settings_Dialog_Exact"
+                        || fileName == "GalaxyMap_Backdrop_Exact"
+                        || fileName == "DailyReward_Dialog_Exact"
+                        || fileName == "Hangar_Dialog_Exact"
+                        || fileName == "Shop_Dialog_Exact";
+                    int targetMaxSize = highResExact ? 2048 : importer.maxTextureSize;
+                    TextureImporterCompression targetComp = highResExact ? TextureImporterCompression.Uncompressed : importer.textureCompression;
+
+                    bool needsReimport = importer.textureType != TextureImporterType.Sprite
+                        || importer.mipmapEnabled
+                        || importer.maxTextureSize != targetMaxSize
+                        || importer.textureCompression != targetComp;
+
+                    if (borders.TryGetValue(fileName, out Vector4 b) && importer.spriteBorder != b)
+                    {
+                        importer.spriteBorder = b;
+                        needsReimport = true;
+                    }
+                    if (needsReimport)
+                    {
+                        importer.textureType = TextureImporterType.Sprite;
+                        importer.spriteImportMode = SpriteImportMode.Single;
+                        importer.mipmapEnabled = false;
+                        importer.maxTextureSize = targetMaxSize;
+                        importer.textureCompression = targetComp;
+                        importer.SaveAndReimport();
+                    }
+                }
+
+                Sprite sp = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (sp != null)
+                {
+                    dict[sp.name] = sp;
+                }
+            }
+            return dict;
+        }
+
+        private static Sprite GetSprite(Dictionary<string, Sprite> sprites, string key)
+        {
+            return sprites != null && sprites.TryGetValue(key, out Sprite sp) ? sp : null;
+        }
+
+        private static List<ResourceDefinitionSO> CreateResources()
+        {
+            var copper = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Copper.asset", "copper", "Bakır Kristali", 6d, 2.5f, new Color(0.1f, 0.9f, 1f));
+            var iron = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Iron.asset", "iron", "Demir Cevheri", 10d, 2.5f, new Color(0.75f, 0.8f, 0.85f));
+            var sulfur = CreateOrUpdateResource("Assets/_Game/Data/Resources/Ore_Sulfur.asset", "sulfur", "Sülfür Kristali", 15d, 3.0f, new Color(1f, 0.9f, 0.15f));
+            return new List<ResourceDefinitionSO> { copper, iron, sulfur };
+        }
+
+        private static ResourceDefinitionSO CreateOrUpdateResource(string path, string id, string name, double val, float mult, Color c)
+        {
+            var so = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>(path);
+            if (so == null)
+            {
+                so = ScriptableObject.CreateInstance<ResourceDefinitionSO>();
+                AssetDatabase.CreateAsset(so, path);
+            }
+            so.resourceId = id;
+            so.displayName = name;
+            so.rawUnitValue = val;
+            so.refinedValueMultiplier = mult;
+            so.crystalColor = c;
+            EditorUtility.SetDirty(so);
+            return so;
+        }
+
+        private static List<PlanetConfigSO> CreatePlanets(List<ResourceDefinitionSO> res)
+        {
+            var palette01 = AssetDatabase.LoadAssetAtPath<ColonyPaletteSO>("Assets/_Game/Data/Planets/Palette_Planet01_RedDust.asset");
+            var defs = new (string id, string title, float mult, double target, Color ground, Color accent)[]
+            {
+                ("DESERT-01", "Kızıl Çöl (DESERT-01)", 1.0f, 120d, new Color(0.72f, 0.33f, 0.22f), new Color(0.10f, 0.90f, 1.00f)),
+                ("ICE-02", "Buzul Uydu (ICE-02)", 1.8f, 350d, new Color(0.45f, 0.68f, 0.85f), new Color(0.40f, 0.95f, 1.00f)),
+                ("VOLCANIC-03", "Volkanik Kuşak (VOLCANIC-03)", 3.0f, 800d, new Color(0.28f, 0.22f, 0.24f), new Color(1.00f, 0.42f, 0.12f)),
+                ("MUSHROOM-04", "Mantar Vadisi (MUSHROOM-04)", 5.0f, 1600d, new Color(0.32f, 0.24f, 0.48f), new Color(0.85f, 0.35f, 1.00f)),
+                ("CYBER-05", "Siber Çekirdek (CYBER-05)", 8.5f, 3200d, new Color(0.12f, 0.16f, 0.24f), new Color(0.15f, 1.00f, 0.65f)),
+                ("CRYSTAL-06", "Kristal Zirve (CRYSTAL-06)", 14.0f, 6500d, new Color(0.20f, 0.18f, 0.38f), new Color(0.95f, 0.25f, 0.85f))
+            };
+
+            var list = new List<PlanetConfigSO>();
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var d = defs[i];
+                string path = $"Assets/_Game/Data/Planets/Planet_{i + 1:00}_{d.id}.asset";
+                var p = AssetDatabase.LoadAssetAtPath<PlanetConfigSO>(path);
+                if (p == null)
+                {
+                    p = ScriptableObject.CreateInstance<PlanetConfigSO>();
+                    AssetDatabase.CreateAsset(p, path);
+                }
+                p.orderIndex = i;
+                p.planetId = d.id;
+                p.displayName = d.title;
+                p.palette = palette01;
+                p.groundTint = d.ground;
+                p.accentTint = d.accent;
+                p.incomeMultiplier = d.mult;
+                p.completionTargetOre = d.target;
+                p.nativeResources = new List<ResourceDefinitionSO>(res);
+                p.completionBonusCredits = 500d * (i + 1);
+                p.completionBonusShards = 15d * (i + 1);
+                EditorUtility.SetDirty(p);
+                list.Add(p);
+            }
+            return list;
+        }
+
+        private static List<UpgradeDefinitionSO> CreateUpgrades()
+        {
+            return new List<UpgradeDefinitionSO>
+            {
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_MiningSpeed.asset", UpgradeCategory.MiningSpeed, "Kazı Hızı", 35d, 1.16f, 0.25f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_CargoCapacity.asset", UpgradeCategory.CargoCapacity, "Kargo Kapasitesi", 45d, 1.17f, 0.30f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_DroneHangar.asset", UpgradeCategory.DroneHangar, "Yeni Drone", 120d, 1.45f, 1.0f),
+                CreateOrUpdateUpgrade("Assets/_Game/Data/Upgrades/Upgrade_FlightThrusters.asset", UpgradeCategory.FlightThrusters, "Uçuş İticileri", 55d, 1.18f, 0.20f)
+            };
+        }
+
+        private static UpgradeDefinitionSO CreateOrUpdateUpgrade(string path, UpgradeCategory cat, string name, double baseCost, float growth, float bonus)
+        {
+            var u = AssetDatabase.LoadAssetAtPath<UpgradeDefinitionSO>(path);
+            if (u == null)
+            {
+                u = ScriptableObject.CreateInstance<UpgradeDefinitionSO>();
+                AssetDatabase.CreateAsset(u, path);
+            }
+            u.category = cat;
+            u.displayName = name;
+            u.costCurrency = CurrencyType.GalacticCredits;
+            u.baseCost = baseCost;
+            u.costGrowthRate = growth;
+            u.bonusPerLevel = bonus;
+            EditorUtility.SetDirty(u);
+            return u;
+        }
+
+        private static List<CrateDefinitionSO> CreateCrates()
+        {
+            var specs = new (CrateType type, string name, CurrencyType costCur, double cost, CurrencyType rewardCur, double minR, double maxR)[]
+            {
+                (CrateType.SupplyCrate,    "Supply Crate",     CurrencyType.GalacticCredits,  5000d, CurrencyType.GalacticCredits,  6500d,  9500d),
+                (CrateType.RareChest,      "Rare Chest",       CurrencyType.CrystalShards,     100d, CurrencyType.GoldIngots,         15d,    35d),
+                (CrateType.LegendaryVault, "Legendary Vault",  CurrencyType.GalacticCredits,     0d, CurrencyType.GoldIngots,         60d,   120d),
+                (CrateType.DroneCapsule,   "Drone Capsule",    CurrencyType.CrystalShards,     200d, CurrencyType.PlasmaFuel,         45d,    90d),
+                (CrateType.PlanetReward,   "Plasma Fuel Pack", CurrencyType.GalacticCredits, 12000d, CurrencyType.PlasmaFuel,         80d,   140d),
+                (CrateType.MysteryPod,     "2X Speed Boost",   CurrencyType.CrystalShards,     150d, CurrencyType.GalacticCredits, 10000d, 18000d)
+            };
+
+            var list = new List<CrateDefinitionSO>();
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var s = specs[i];
+                string path = $"Assets/_Game/Data/Upgrades/Crate_{s.type}.asset";
+                var c = AssetDatabase.LoadAssetAtPath<CrateDefinitionSO>(path);
+                if (c == null)
+                {
+                    c = ScriptableObject.CreateInstance<CrateDefinitionSO>();
+                    AssetDatabase.CreateAsset(c, path);
+                }
+                c.crateType = s.type;
+                c.displayName = s.name;
+                c.costCurrency = s.costCur;
+                c.costAmount = s.cost;
+                c.lootTable = new List<WeightedLootEntry>
+                {
+                    new WeightedLootEntry { label = "Ana Ödül", currency = s.rewardCur, minAmount = s.minR, maxAmount = s.maxR, weight = 75f },
+                    new WeightedLootEntry { label = "Bonus Kredi", currency = CurrencyType.GalacticCredits, minAmount = 150d, maxAmount = 400d, weight = 25f }
+                };
+                EditorUtility.SetDirty(c);
+                list.Add(c);
+            }
+            return list;
+        }
+
+        private static DailyRewardScheduleSO CreateDailySchedule()
+        {
+            string path = "Assets/_Game/Data/Upgrades/DailyRewards_7Day.asset";
+            var d = AssetDatabase.LoadAssetAtPath<DailyRewardScheduleSO>(path);
+            if (d == null)
+            {
+                d = ScriptableObject.CreateInstance<DailyRewardScheduleSO>();
+                AssetDatabase.CreateAsset(d, path);
+            }
+            d.days = new List<DailyRewardEntry>
+            {
+                new DailyRewardEntry { dayNumber = 1, label = "Space Credits", currency = CurrencyType.GalacticCredits, amount = 250d },
+                new DailyRewardEntry { dayNumber = 2, label = "Crystal Shards", currency = CurrencyType.CrystalShards, amount = 25d },
+                new DailyRewardEntry { dayNumber = 3, label = "Plasma Fuel", currency = CurrencyType.PlasmaFuel, amount = 30d },
+                new DailyRewardEntry { dayNumber = 4, label = "Gold Ingot", currency = CurrencyType.GoldIngots, amount = 15d },
+                new DailyRewardEntry { dayNumber = 5, label = "Rare Chest", currency = CurrencyType.GalacticCredits, amount = 600d },
+                new DailyRewardEntry { dayNumber = 6, label = "Mystery Pod", currency = CurrencyType.CrystalShards, amount = 50d },
+                new DailyRewardEntry { dayNumber = 7, label = "Grand Prize", currency = CurrencyType.GalacticCredits, amount = 2000d }
+            };
+            EditorUtility.SetDirty(d);
+            return d;
+        }
+
+        private static void WireManagers(Scene scene, List<PlanetConfigSO> planets, List<UpgradeDefinitionSO> upgrades, List<CrateDefinitionSO> crates, DailyRewardScheduleSO daily)
+        {
+            GameObject coreRoot = FindOrCreateRoot(scene, "--- CORE & MANAGERS ---");
+            DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
+
+            Renderer plateauRenderer = null;
+            GameObject plateau = GameObject.Find("Planet_MainPlateau");
+            if (plateau != null) plateauRenderer = plateau.GetComponent<Renderer>();
+
+            var planetMgr = EnsureManager<PlanetManager>(coreRoot, "PlanetManager");
+            planetMgr.Configure(planets, plateauRenderer);
+            EditorUtility.SetDirty(planetMgr);
+
+            var upgradeMgr = EnsureManager<UpgradeManager>(coreRoot, "UpgradeManager");
+            upgradeMgr.Configure(upgrades, hub);
+            EditorUtility.SetDirty(upgradeMgr);
+
+            var rewardSvc = EnsureManager<RewardService>(coreRoot, "RewardService");
+            rewardSvc.Configure(crates, daily);
+            EditorUtility.SetDirty(rewardSvc);
+
+            var saveMgr = EnsureManager<SaveManager>(coreRoot, "SaveManager");
+            EditorUtility.SetDirty(saveMgr);
+        }
+
+        private static void EnsureMiningDepletionComponents(Scene scene)
+        {
+            var mines = Object.FindObjectsByType<MiningStation>();
+            foreach (var m in mines)
+            {
+                if (m.GetComponent<OreVeinDepletion>() == null)
+                {
+                    var dep = m.gameObject.AddComponent<OreVeinDepletion>();
+                    EditorUtility.SetDirty(m.gameObject);
+                    EditorUtility.SetDirty(dep);
+                }
+            }
+        }
+
+        private static void BuildAndWireCanvasUI(Scene scene, List<PlanetConfigSO> planets, List<CrateDefinitionSO> crates, Dictionary<string, Sprite> sprites)
+        {
+            foreach (var rootObj in scene.GetRootGameObjects())
+            {
+                if (rootObj.name == "--- UI CANVAS ---" || rootObj.name == "EventSystem")
+                {
+                    Object.DestroyImmediate(rootObj);
+                }
+            }
+
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<EventSystem>();
+            esGo.AddComponent<InputSystemUIInputModule>();
+
+            var canvasGo = new GameObject("--- UI CANVAS ---");
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<UnityEngine.UI.CanvasScaler>();
+            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasGo.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+
+            var uiMgr = canvasGo.AddComponent<UIManager>();
+
+            // 1. Konsept Giriş / Ana Menü Ekranı (Görselle Birebir Düzen)
+            GameObject menuPanel = CreateFullscreenPanel("MainMenuPanel", canvasGo.transform, Color.black);
+            var menuView = menuPanel.AddComponent<MainMenuView>();
+            BuildConceptMainMenuPanel(menuPanel.transform, menuView, sprites);
+
+            // 2. Oyun İçi HUD Paneli (1920x1080 Yatay)
+            GameObject hudPanel = CreateFullscreenPanel("GameplayHUDPanel", canvasGo.transform, new Color(0f, 0f, 0f, 0f));
+            var hudView = hudPanel.AddComponent<GameplayHUDView>();
+            BuildHUDPanel(hudPanel.transform, hudView, sprites);
+
+            // 3. Galaksi Haritası Paneli (modeller/harita.jpg Birebir Düzen)
+            GameObject mapPanel = CreateFullscreenPanel("GalaxyMapPanel", canvasGo.transform, Color.black);
+            var mapView = mapPanel.AddComponent<GalaxyMapView>();
+            BuildGalaxyMapPanel(mapPanel.transform, mapView, planets, sprites);
+
+            // 4. Hangar Paneli (1:1 Modal Overlay)
+            GameObject hangarPanel = CreateFullscreenPanel("HangarPanel", canvasGo.transform, new Color(0.03f, 0.05f, 0.10f, 0.66f));
+            var hangarView = hangarPanel.AddComponent<HangarView>();
+            BuildHangarPanel(hangarPanel.transform, hangarView, sprites);
+
+            // 5. Mağaza & Günlük Ödül Panelleri (1:1 Modal Overlay)
+            var shopDailyController = canvasGo.AddComponent<ShopAndDailyView>();
+            GameObject shopPanel = CreateFullscreenPanel("ShopPanel", canvasGo.transform, new Color(0.03f, 0.05f, 0.10f, 0.68f));
+            BuildShopPanel(shopPanel.transform, shopDailyController, crates, sprites);
+
+            GameObject dailyPanel = CreateFullscreenPanel("DailyRewardPanel", canvasGo.transform, new Color(0.03f, 0.05f, 0.10f, 0.66f));
+            BuildDailyPanel(dailyPanel.transform, shopDailyController, sprites);
+
+            // 6. Ayarlar Paneli (Modal Overlay)
+            GameObject settingsPanel = CreateFullscreenPanel("SettingsPanel", canvasGo.transform, new Color(0.03f, 0.05f, 0.10f, 0.72f));
+            var settingsView = settingsPanel.AddComponent<SettingsView>();
+            BuildSettingsPanel(settingsPanel.transform, settingsView, sprites);
+
+            // Oyun Ana Menü ile başlar!
+            uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu);
+            EditorUtility.SetDirty(canvasGo);
+        }
+
+        private static void BuildConceptMainMenuPanel(Transform parent, MainMenuView view, Dictionary<string, Sprite> sprites)
+        {
+            // Tam ekran 1:1 konsept ana menü tuvali (siyah kenar boşluğu olmadan %100 tam ekran kaplar)
+            GameObject artRoot = CreateFullscreenPanel("MainMenuArtRoot", parent, Color.white);
+            var bgImg = artRoot.GetComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = GetSprite(sprites, "MainMenu_Backdrop_Exact");
+            bgImg.preserveAspect = false;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = false;
+
+            // ÜST 3 PARA BİRİMİ KAPSÜLÜ (Birebir konsept renkleri ve dikey-orta hizalı sayaçlar)
+            TMP_Text crTxt = CreateNormalizedMenuCounter(
+                "CreditsValueText", artRoot.transform,
+                154f, 58f, 296f, 118f,
+                "18,760", 36f, new Color(1.00f, 0.87f, 0.45f, 1f), TextAlignmentOptions.MidlineLeft);
+
+            TMP_Text shTxt = CreateNormalizedMenuCounter(
+                "ShardsValueText", artRoot.transform,
+                426f, 58f, 572f, 118f,
+                "201", 36f, new Color(0.84f, 0.64f, 1.00f, 1f), TextAlignmentOptions.MidlineLeft);
+
+            TMP_Text rightGoldTxt = CreateNormalizedMenuCounter(
+                "RightGoldValueText", artRoot.transform,
+                1654f, 58f, 1774f, 118f,
+                "180", 36f, new Color(0.52f, 0.91f, 1.00f, 1f), TextAlignmentOptions.Midline);
+
+            // SOL ALT 3 KART: GALAXY MAP | HANGAR | SHOP (Tek ve temiz GALAXY MAP butonu)
+            var mapBtn = CreateExactMainMenuButton("GalaxyMapCard", artRoot.transform, 70f, 868f, 230f, 1028f, GetSprite(sprites, "MainMenu_Btn_GalaxyMap_Exact"), includeBottomLabelHitbox: true);
+            var hangarBtn = CreateExactMainMenuButton("HangarCard", artRoot.transform, 256f, 868f, 416f, 1028f, GetSprite(sprites, "MainMenu_Btn_Hangar_Exact"), includeBottomLabelHitbox: true);
+            var shopBtn = CreateExactMainMenuButton("ShopCard", artRoot.transform, 442f, 868f, 602f, 1028f, GetSprite(sprites, "MainMenu_Btn_Shop_Exact"), includeBottomLabelHitbox: true);
+
+            // ORTA ALT: Parlak Neon Yeşil 3D PLAY Butonu
+            var playBtn = CreateExactMainMenuButton("PlayButton", artRoot.transform, 742f, 878f, 1178f, 1024f, GetSprite(sprites, "MainMenu_Btn_Play_Exact"), includeBottomLabelHitbox: false);
+
+            // SAĞ ORTA: DAILY REWARD (Altın Külçeleri İkonlu Kart)
+            var quickDailyBtn = CreateExactMainMenuButton("QuickDailyGoldCard", artRoot.transform, 1692f, 666f, 1852f, 804f, GetSprite(sprites, "MainMenu_Btn_QuickDaily_Exact"), includeBottomLabelHitbox: true);
+
+            // SAĞ ALT 2 KART: DAILY REWARD | SETTINGS
+            var dailyBtn = CreateExactMainMenuButton("DailyRewardCard", artRoot.transform, 1506f, 868f, 1666f, 1028f, GetSprite(sprites, "MainMenu_Btn_DailyReward_Exact"), includeBottomLabelHitbox: true);
+            var settingsBtn = CreateExactMainMenuButton("SettingsCard", artRoot.transform, 1692f, 868f, 1852f, 1028f, GetSprite(sprites, "MainMenu_Btn_Settings_Exact"), includeBottomLabelHitbox: true);
+
+            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, quickDailyBtn, settingsBtn, crTxt, shTxt, rightGoldTxt);
+        }
+
+        private static void SetNormalizedMenuBox1080(GameObject go, float x1, float y1, float x2, float y2)
+        {
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x1 / 1920f, 1f - (y2 / 1080f));
+            rt.anchorMax = new Vector2(x2 / 1920f, 1f - (y1 / 1080f));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static TMP_Text CreateNormalizedMenuCounter(
+            string name, Transform parent,
+            float x1, float y1, float x2, float y2,
+            string defaultText, float fontSize, Color textColor, TextAlignmentOptions align)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SetNormalizedMenuBox1080(go, x1, y1, x2, y2);
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = defaultText;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = textColor;
+            tmp.alignment = align;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 14f;
+            tmp.fontSizeMax = fontSize;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button CreateExactMainMenuButton(
+            string name, Transform parent,
+            float x1, float y1, float x2, float y2,
+            Sprite exactSprite, bool includeBottomLabelHitbox)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SetNormalizedMenuBox1080(go, x1, y1, x2, y2);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = exactSprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.90f, 0.98f, 1f, 1f);
+            cb.pressedColor = new Color(0.74f, 0.80f, 0.88f, 1f);
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            if (includeBottomLabelHitbox)
+            {
+                var hitGo = new GameObject("LabelHitbox");
+                hitGo.transform.SetParent(go.transform, false);
+                var hitRt = hitGo.AddComponent<RectTransform>();
+                hitRt.anchorMin = new Vector2(-0.08f, -0.26f);
+                hitRt.anchorMax = new Vector2(1.08f, 0f);
+                hitRt.offsetMin = Vector2.zero;
+                hitRt.offsetMax = Vector2.zero;
+                var hitImg = hitGo.AddComponent<UnityEngine.UI.Image>();
+                hitImg.color = new Color(0f, 0f, 0f, 0f);
+                hitImg.raycastTarget = true;
+            }
+
+            return btn;
+        }
+
+        private static void BuildHUDPanel(Transform parent, GameplayHUDView view, Dictionary<string, Sprite> sprites)
+        {
+            Color cardBg = new Color(0.07f, 0.12f, 0.21f, 0.90f);
+            Color cyanBorder = new Color(0.30f, 0.85f, 1.0f, 0.85f);
+
+            GameObject topBar = CreateStyledCard("TopBar", parent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(-60f, 115f), cardBg, cyanBorder);
+            TMP_Text pName = CreateLabel("PlanetNameText", topBar.transform, "Kızıl Çöl (DESERT-01)", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(26f, -14f), new Vector2(460f, 44f), 30, TextAlignmentOptions.Left);
+            TMP_Text pPct = CreateLabel("PlanetPercentText", topBar.transform, "%0", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(500f, -14f), new Vector2(110f, 44f), 30, TextAlignmentOptions.Right);
+
+            UnityEngine.UI.Slider progSlider = CreateSimpleSlider("PlanetProgressSlider", topBar.transform, new Vector2(-620f, -68f), new Vector2(580f, 24f));
+
+            TMP_Text crTxt = CreateLabel("CreditsText", topBar.transform, "Kredi: 50", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-760f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
+            TMP_Text shTxt = CreateLabel("ShardsText", topBar.transform, "Kristal: 10", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-520f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
+            TMP_Text fuTxt = CreateLabel("FuelText", topBar.transform, "Yakıt: 5", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-280f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
+            TMP_Text goTxt = CreateLabel("GoldText", topBar.transform, "Altın: 0", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
+
+            // Sol Üst Hızlı Erişim Butonları
+            var menuBtn = CreateButton("MenuButton", parent, "Ana Menü", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -150f), new Vector2(180f, 64f), cardBg, out _);
+            var mapBtn = CreateButton("GalaxyMapButton", parent, "Harita", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(225f, -150f), new Vector2(165f, 64f), new Color(0.15f, 0.45f, 0.72f, 0.95f), out _);
+            var shopBtn = CreateButton("ShopButton", parent, "Mağaza", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(405f, -150f), new Vector2(165f, 64f), new Color(0.75f, 0.48f, 0.12f, 0.95f), out _);
+            var setBtn = CreateButton("SettingsButton", parent, "Ayarlar", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -150f), new Vector2(165f, 64f), cardBg, out _);
+
+            var launchBtn = CreateButton("LaunchPlanetButton", parent, "Sonraki Gezegene Uç", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 195f), new Vector2(380f, 76f), new Color(0.12f, 0.68f, 0.35f, 0.95f), out _);
+
+            // Alt Yükseltme Kartları
+            GameObject bottomBar = CreateStyledCard("BottomUpgradeBar", parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(1280f, 150f), cardBg, cyanBorder);
+            var speedBtn = CreateButton("UpgradeSpeedBtn", bottomBar.transform, "Kazı Hızı (Lv.1)\n35 Kredi", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(390f, 118f), new Color(0.16f, 0.38f, 0.62f, 1f), out TMP_Text speedLbl);
+            var cargoBtn = CreateButton("UpgradeCargoBtn", bottomBar.transform, "Kargo Kap. (Lv.1)\n45 Kredi", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(390f, 118f), new Color(0.16f, 0.38f, 0.62f, 1f), out TMP_Text cargoLbl);
+            var droneBtn = CreateButton("UpgradeDroneBtn", bottomBar.transform, "Yeni Drone (Lv.1)\n120 Kredi", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(390f, 118f), new Color(0.85f, 0.45f, 0.15f, 1f), out TMP_Text droneLbl);
+
+            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, menuBtn, mapBtn, shopBtn, setBtn, launchBtn, speedBtn, speedLbl, cargoBtn, cargoLbl, droneBtn, droneLbl);
+        }
+
+        private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
+        {
+            // Tam ekran 1:1 konsept Galaksi Haritası tuvali (siyah kenar boşluğu olmadan %100 tam ekran kaplar)
+            GameObject artRoot = CreateFullscreenPanel("GalaxyMapArtRoot", parent, Color.white);
+            var bgImg = artRoot.GetComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = GetSprite(sprites, "GalaxyMap_Backdrop_Exact");
+            bgImg.preserveAspect = false;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = false;
+
+            // Üst kaynak barına tıklandığında (veya ESC tuşuyla) önceki ekrana (Ana Menü / HUD) dönüş sağlar
+            var backGo = new GameObject("TopDockReturnHitbox");
+            backGo.transform.SetParent(artRoot.transform, false);
+            SetNormalizedMenuBox1080(backGo, 460f, 0f, 1460f, 88f);
+            var backImg = backGo.AddComponent<UnityEngine.UI.Image>();
+            backImg.color = new Color(1f, 1f, 1f, 0f);
+            backImg.raycastTarget = true;
+            var backBtn = backGo.AddComponent<UnityEngine.UI.Button>();
+            backBtn.targetGraphic = backImg;
+
+            // 6 Gezegen Düğümü (modeller/harita.jpg üzerindeki tam piksel koordinatlarıyla)
+            var nodeSpecs = new (string id, string spriteKey, float x1, float y1, float x2, float y2, bool hasBottomLabel)[]
+            {
+                ("DESERT-01",   "GalaxyMap_Node_01_Desert",   84f,  96f,  568f, 468f, true),
+                ("ICE-02",      "GalaxyMap_Node_02_Ice",     720f,  68f, 1204f, 468f, true),
+                ("VOLCANIC-03", "GalaxyMap_Node_03_Volcanic",1348f, 80f, 1844f, 468f, true),
+                ("MUSHROOM-04", "GalaxyMap_Node_04_Mushroom", 76f, 566f,  576f, 972f, true),
+                ("CYBER-05",    "GalaxyMap_Node_05_Cyber",   718f, 574f, 1210f, 956f, false),
+                ("CRYSTAL-06",  "GalaxyMap_Node_06_Crystal",1348f, 566f, 1844f, 972f, true),
+            };
+
+            var slots = new List<GalaxyMapView.PlanetCardSlot>(nodeSpecs.Length);
+            for (int i = 0; i < nodeSpecs.Length; i++)
+            {
+                var spec = nodeSpecs[i];
+                string pId = i < planets.Count && planets[i] != null ? planets[i].planetId : spec.id;
+                UnityEngine.UI.Button nodeBtn = CreateExactPlanetNodeButton(
+                    $"PlanetNode_{pId}",
+                    artRoot.transform,
+                    spec.x1, spec.y1, spec.x2, spec.y2,
+                    GetSprite(sprites, spec.spriteKey),
+                    spec.hasBottomLabel,
+                    out RectTransform nodeRt);
+
+                slots.Add(new GalaxyMapView.PlanetCardSlot
+                {
+                    planetId = pId,
+                    warpButton = nodeBtn,
+                    nodeTransform = nodeRt
+                });
+            }
+
+            // Alt Orta: Parlak Neon Yeşil 3D "WARP TO PLANET" Aksiyon Butonu
+            UnityEngine.UI.Button warpConfirmBtn = CreateExactMainMenuButton(
+                "WarpToPlanetButton",
+                artRoot.transform,
+                985f, 972f, 1363f, 1054f,
+                GetSprite(sprites, "GalaxyMap_Btn_Warp_Exact"),
+                includeBottomLabelHitbox: false);
+
+            view.WireReferences(backBtn, warpConfirmBtn, slots);
+        }
+
+        private static UnityEngine.UI.Button CreateExactPlanetNodeButton(
+            string name, Transform parent,
+            float x1, float y1, float x2, float y2,
+            Sprite nodeSprite, bool includeBottomLabelHitbox,
+            out RectTransform rt)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SetNormalizedMenuBox1080(go, x1, y1, x2, y2);
+            rt = go.GetComponent<RectTransform>();
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = nodeSprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.76f, 0.84f, 0.92f, 1f);
+            cb.disabledColor = Color.white;
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            if (includeBottomLabelHitbox)
+            {
+                var hitGo = new GameObject("PlanetTitleHitbox");
+                hitGo.transform.SetParent(go.transform, false);
+                var hitRt = hitGo.AddComponent<RectTransform>();
+                hitRt.anchorMin = new Vector2(0.10f, -0.16f);
+                hitRt.anchorMax = new Vector2(0.90f, 0f);
+                hitRt.offsetMin = Vector2.zero;
+                hitRt.offsetMax = Vector2.zero;
+                var hitImg = hitGo.AddComponent<UnityEngine.UI.Image>();
+                hitImg.color = new Color(0f, 0f, 0f, 0f);
+                hitImg.raycastTarget = true;
+            }
+
+            return btn;
+        }
+
+        private static void BuildHangarPanel(Transform parent, HangarView view, Dictionary<string, Sprite> sprites)
+        {
+            Sprite dialogSp = GetSprite(sprites, "Hangar_Dialog_Exact");
+            Sprite closeSp = GetSprite(sprites, "Hangar_CloseX_Exact");
+            Sprite upgBtnSp = GetSprite(sprites, "Hangar_Btn_Upgrade_Exact");
+            Sprite deploySp = GetSprite(sprites, "Hangar_Btn_Deploy_Exact");
+            Sprite fillBlueSp = GetSprite(sprites, "Hangar_BarFill_Blue");
+            Sprite fillGreenSp = GetSprite(sprites, "Hangar_BarFill_Green");
+            Sprite fillOrangeSp = GetSprite(sprites, "Hangar_BarFill_Orange");
+            Sprite slot1Sp = GetSprite(sprites, "Hangar_Slot01_Exact");
+            Sprite slot2Sp = GetSprite(sprites, "Hangar_Slot02_Exact");
+            Sprite slot3Sp = GetSprite(sprites, "Hangar_Slot03_Exact");
+            Sprite slot4LockedSp = GetSprite(sprites, "Hangar_Slot04_Locked");
+
+            var safeFrame = new GameObject("HangarSafeBounds");
+            safeFrame.transform.SetParent(parent, false);
+            var safeRt = safeFrame.AddComponent<RectTransform>();
+            safeRt.anchorMin = new Vector2(0.03f, 0.02f);
+            safeRt.anchorMax = new Vector2(0.97f, 0.97f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var win = new GameObject("HangarWindow");
+            win.transform.SetParent(safeFrame.transform, false);
+            win.AddComponent<RectTransform>();
+            var arf = win.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            arf.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 1794f / 1042f;
+
+            var winImg = win.AddComponent<UnityEngine.UI.Image>();
+            winImg.sprite = dialogSp;
+            winImg.preserveAspect = false;
+            winImg.color = Color.white;
+            winImg.raycastTarget = true;
+
+            // Sağ Üst Kırmızı X Kapatma Butonu
+            UnityEngine.UI.Button closeBtn = CreateNormalizedHangarButton("HangarCloseButton", win.transform, 1762f, 46f, 1864f, 148f, closeSp, dimWhenDisabled: false, out _);
+
+            // Sol Önizleme < ve > Hologram Ok Butonları
+            UnityEngine.UI.Button prevArrowBtn = CreateNormalizedHangarInvisibleButton("PrevDroneArrowBtn", win.transform, 160f, 380f, 240f, 520f);
+            UnityEngine.UI.Button nextArrowBtn = CreateNormalizedHangarInvisibleButton("NextDroneArrowBtn", win.transform, 858f, 380f, 938f, 520f);
+
+            // Sol Alt 4 Drone Filo Yuvası (DRONE 01, DRONE 02, DRONE 03, LOCKED / DRONE 04)
+            var slot1Btn = CreateNormalizedHangarButton("DroneSlot01", win.transform, 148f, 798f, 336f, 975f, slot1Sp, dimWhenDisabled: false, out _);
+            var slot2Btn = CreateNormalizedHangarButton("DroneSlot02", win.transform, 356f, 798f, 540f, 975f, slot2Sp, dimWhenDisabled: false, out _);
+            var slot3Btn = CreateNormalizedHangarButton("DroneSlot03", win.transform, 562f, 798f, 748f, 975f, slot3Sp, dimWhenDisabled: false, out _);
+            var slot4Btn = CreateNormalizedHangarButton("DroneSlot04", win.transform, 770f, 798f, 954f, 975f, slot4LockedSp, dimWhenDisabled: false, out var slot4Img);
+
+            var slotBtns = new List<UnityEngine.UI.Button> { slot1Btn, slot2Btn, slot3Btn, slot4Btn };
+            var slotRts = new List<RectTransform>
+            {
+                slot1Btn.GetComponent<RectTransform>(),
+                slot2Btn.GetComponent<RectTransform>(),
+                slot3Btn.GetComponent<RectTransform>(),
+                slot4Btn.GetComponent<RectTransform>()
+            };
+
+            // Sağ Sütun 3 Canlı Yükseltme Kartı (MINING SPEED, CARGO CAPACITY, FLIGHT THRUSTERS)
+            var rows = new List<HangarView.HangarUpgradeRow>
+            {
+                BuildHangarUpgradeRow("MiningSpeedRow", win.transform, UpgradeCategory.MiningSpeed, fillBlueSp, upgBtnSp,
+                    lvlBox: (1026f, 350f, 1150f, 402f),
+                    costBox: (1540f, 248f, 1756f, 296f),
+                    barBox: (1162f, 342f, 1464f, 378f),
+                    btnBox: (1488f, 313f, 1748f, 396f)),
+
+                BuildHangarUpgradeRow("CargoCapacityRow", win.transform, UpgradeCategory.CargoCapacity, fillGreenSp, upgBtnSp,
+                    lvlBox: (1026f, 596f, 1150f, 650f),
+                    costBox: (1540f, 496f, 1756f, 544f),
+                    barBox: (1162f, 587f, 1464f, 623f),
+                    btnBox: (1488f, 548f, 1748f, 632f)),
+
+                BuildHangarUpgradeRow("FlightThrustersRow", win.transform, UpgradeCategory.FlightThrusters, fillOrangeSp, upgBtnSp,
+                    lvlBox: (1026f, 812f, 1150f, 868f),
+                    costBox: (1540f, 716f, 1756f, 764f),
+                    barBox: (1162f, 809f, 1464f, 845f),
+                    btnBox: (1488f, 766f, 1748f, 850f))
+            };
+
+            // Sağ Alt Parlak Neon Yeşil "DEPLOY NEW DRONE" Butonu
+            UnityEngine.UI.Button deployBtn = CreateNormalizedHangarButton("DeployNewDroneBtn", win.transform, 1434f, 848f, 1776f, 990f, deploySp, dimWhenDisabled: true, out _);
+
+            view.WireExactReferences(closeBtn, prevArrowBtn, nextArrowBtn, slotBtns, slotRts, slot4Img, slot3Sp, slot4LockedSp, rows, deployBtn);
+        }
+
+        private static HangarView.HangarUpgradeRow BuildHangarUpgradeRow(
+            string prefix,
+            Transform winParent,
+            UpgradeCategory category,
+            Sprite barFillSp,
+            Sprite upgBtnSp,
+            (float x1, float y1, float x2, float y2) lvlBox,
+            (float x1, float y1, float x2, float y2) costBox,
+            (float x1, float y1, float x2, float y2) barBox,
+            (float x1, float y1, float x2, float y2) btnBox)
+        {
+            TMP_Text lvlTxt = CreateNormalizedHangarLabel($"{prefix}_LevelText", winParent, lvlBox.x1, lvlBox.y1, lvlBox.x2, lvlBox.y2, "LVL 1", 30f, TextAlignmentOptions.Midline);
+            TMP_Text costTxt = CreateNormalizedHangarLabel($"{prefix}_CostText", winParent, costBox.x1, costBox.y1, costBox.x2, costBox.y2, "35 CREDITS", 26f, TextAlignmentOptions.MidlineLeft);
+
+            var trackGo = new GameObject($"{prefix}_BarContainer");
+            trackGo.transform.SetParent(winParent, false);
+            SetNormalizedHangarBox(trackGo, barBox.x1, barBox.y1, barBox.x2, barBox.y2);
+
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(trackGo.transform, false);
+            var fillRt = fillGo.AddComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = new Vector2(0.55f, 1f);
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+            var fillImg = fillGo.AddComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = barFillSp;
+            fillImg.preserveAspect = false;
+            fillImg.color = Color.white;
+            fillImg.raycastTarget = false;
+
+            UnityEngine.UI.Button upgBtn = CreateNormalizedHangarButton($"{prefix}_UpgradeBtn", winParent, btnBox.x1, btnBox.y1, btnBox.x2, btnBox.y2, upgBtnSp, dimWhenDisabled: true, out _);
+
+            return new HangarView.HangarUpgradeRow
+            {
+                category = category,
+                levelText = lvlTxt,
+                costText = costTxt,
+                barFillRect = fillRt,
+                upgradeButton = upgBtn
+            };
+        }
+
+        private static void SetNormalizedHangarBox(GameObject go, float x1, float y1, float x2, float y2)
+        {
+            const float WX = 74f, WY = 18f, WW = 1794f, WH = 1042f;
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2((x1 - WX) / WW, 1f - ((y2 - WY) / WH));
+            rt.anchorMax = new Vector2((x2 - WX) / WW, 1f - ((y1 - WY) / WH));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static TMP_Text CreateNormalizedHangarLabel(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            string text, float maxFontSize, TextAlignmentOptions align)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedHangarBox(go, x1, y1, x2, y2);
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = maxFontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.alignment = align;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 12f;
+            tmp.fontSizeMax = maxFontSize;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button CreateNormalizedHangarButton(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            Sprite sprite, bool dimWhenDisabled,
+            out UnityEngine.UI.Image img)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedHangarBox(go, x1, y1, x2, y2);
+
+            img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.82f, 0.90f, 1f);
+            cb.disabledColor = dimWhenDisabled ? new Color(0.62f, 0.68f, 0.75f, 0.92f) : Color.white;
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Button CreateNormalizedHangarInvisibleButton(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedHangarBox(go, x1, y1, x2, y2);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = new Color(1f, 1f, 1f, 0f);
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            return btn;
+        }
+
+        private static void BuildShopPanel(Transform parent, ShopAndDailyView view, List<CrateDefinitionSO> crates, Dictionary<string, Sprite> sprites)
+        {
+            Sprite dialogSp = GetSprite(sprites, "Shop_Dialog_Exact");
+            Sprite closeSp = GetSprite(sprites, "Shop_CloseX_Exact");
+            Sprite tabActiveSp = GetSprite(sprites, "Shop_Tab_ActiveBlank");
+            Sprite tabIdleSp = GetSprite(sprites, "Shop_Tab_IdleBlank");
+
+            // Her ekran oranında kesilmeyi önleyen güvenli modal çerçeve (modeller/shop.jpg 1499x1246 orantısıyla birebir)
+            var safeFrame = new GameObject("ShopSafeBounds");
+            safeFrame.transform.SetParent(parent, false);
+            var safeRt = safeFrame.AddComponent<RectTransform>();
+            safeRt.anchorMin = new Vector2(0.06f, 0.03f);
+            safeRt.anchorMax = new Vector2(0.94f, 0.96f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var win = new GameObject("ShopWindow");
+            win.transform.SetParent(safeFrame.transform, false);
+            win.AddComponent<RectTransform>();
+            var arf = win.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            arf.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 1499f / 1246f;
+
+            var winImg = win.AddComponent<UnityEngine.UI.Image>();
+            winImg.sprite = dialogSp;
+            winImg.preserveAspect = false;
+            winImg.color = Color.white;
+            winImg.raycastTarget = true;
+
+            // Sağ Üst Kırmızı X Kapatma Butonu
+            UnityEngine.UI.Button closeBtn = CreateNormalizedShopButton("ShopCloseButton", win.transform, 1420f, 45f, 1499f, 146f, closeSp, includeUpperCardHitbox: false, out _);
+
+            // Dinamik Sekme Katmanı (CURRENCIES veya BOOSTS seçildiğinde aktifleşir; CHESTS seçiliyken orijinal piksel görünüm korunur)
+            var tabOverlayRoot = new GameObject("DynamicTabOverlay");
+            tabOverlayRoot.transform.SetParent(win.transform, false);
+            var torRt = tabOverlayRoot.AddComponent<RectTransform>();
+            torRt.anchorMin = Vector2.zero;
+            torRt.anchorMax = Vector2.one;
+            torRt.offsetMin = Vector2.zero;
+            torRt.offsetMax = Vector2.zero;
+
+            var tabDefs = new (string title, float x1, float y1, float x2, float y2)[]
+            {
+                ("CHESTS",     243f, 149f,  565f, 237f),
+                ("CURRENCIES", 577f, 149f,  899f, 237f),
+                ("BOOSTS",     911f, 149f, 1233f, 237f),
+            };
+
+            var tabImgs = new List<UnityEngine.UI.Image>(3);
+            for (int i = 0; i < tabDefs.Length; i++)
+            {
+                var td = tabDefs[i];
+                var tGo = new GameObject($"TabVisual_{td.title}");
+                tGo.transform.SetParent(tabOverlayRoot.transform, false);
+                SetNormalizedShopBox(tGo, td.x1, td.y1, td.x2, td.y2);
+                var tImg = tGo.AddComponent<UnityEngine.UI.Image>();
+                tImg.sprite = i == 0 ? tabActiveSp : tabIdleSp;
+                tImg.preserveAspect = false;
+                tImg.color = Color.white;
+                tImg.raycastTarget = false;
+                tabImgs.Add(tImg);
+
+                TMP_Text tLbl = CreateLabel("Label", tGo.transform, td.title, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 28f, TextAlignmentOptions.Midline);
+                tLbl.fontStyle = FontStyles.Bold;
+                tLbl.textWrappingMode = TextWrappingModes.NoWrap;
+                tLbl.enableAutoSizing = true;
+                tLbl.fontSizeMin = 12f;
+                tLbl.fontSizeMax = 28f;
+            }
+            tabOverlayRoot.SetActive(false);
+
+            // 3 Sekme Tıklama Butonu (CHESTS | CURRENCIES | BOOSTS)
+            var tabBtns = new List<UnityEngine.UI.Button>(3);
+            for (int i = 0; i < tabDefs.Length; i++)
+            {
+                var td = tabDefs[i];
+                var hitGo = new GameObject($"ShopTabBtn_{td.title}");
+                hitGo.transform.SetParent(win.transform, false);
+                SetNormalizedShopBox(hitGo, td.x1, td.y1, td.x2, td.y2);
+                var hitImg = hitGo.AddComponent<UnityEngine.UI.Image>();
+                hitImg.color = new Color(1f, 1f, 1f, 0f);
+                hitImg.raycastTarget = true;
+                var tBtn = hitGo.AddComponent<UnityEngine.UI.Button>();
+                tBtn.targetGraphic = hitImg;
+                tabBtns.Add(tBtn);
+            }
+
+            // 6 Mağaza Öğesi (SUPPLY CRATE, RARE CHEST, LEGENDARY VAULT, DRONE CAPSULE, PLASMA FUEL PACK, 2X SPEED BOOST)
+            var itemSpecs = new (string spriteKey, float x1, float y1, float x2, float y2, int tabCat)[]
+            {
+                ("Shop_Btn_Item01",  120f,  597f,  463f,  687f, 0),
+                ("Shop_Btn_Item02",  577f,  597f,  919f,  687f, 0),
+                ("Shop_Btn_Item03", 1019f,  597f, 1361f,  687f, 0),
+                ("Shop_Btn_Item04",  120f, 1057f,  463f, 1146f, 0),
+                ("Shop_Btn_Item05",  577f, 1057f,  919f, 1146f, 1),
+                ("Shop_Btn_Item06", 1019f, 1057f, 1361f, 1146f, 2),
+            };
+
+            var slots = new List<ShopAndDailyView.CrateButtonSlot>(itemSpecs.Length);
+            for (int i = 0; i < itemSpecs.Length && i < crates.Count; i++)
+            {
+                var sp = itemSpecs[i];
+                UnityEngine.UI.Button buyBtn = CreateNormalizedShopButton(
+                    $"ShopItemBtn_{crates[i].crateType}",
+                    win.transform,
+                    sp.x1, sp.y1, sp.x2, sp.y2,
+                    GetSprite(sprites, sp.spriteKey),
+                    includeUpperCardHitbox: true,
+                    out RectTransform btnRt);
+
+                slots.Add(new ShopAndDailyView.CrateButtonSlot
+                {
+                    crate = crates[i],
+                    buyButton = buyBtn,
+                    buttonTransform = btnRt,
+                    tabCategoryIndex = sp.tabCat
+                });
+            }
+
+            view.WireShopExactReferences(closeBtn, slots, tabBtns, tabOverlayRoot, tabImgs, tabActiveSp, tabIdleSp);
+        }
+
+        private static void SetNormalizedShopBox(GameObject go, float x1, float y1, float x2, float y2)
+        {
+            const float SW = 1499f, SH = 1246f;
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(x1 / SW, 1f - (y2 / SH));
+            rt.anchorMax = new Vector2(x2 / SW, 1f - (y1 / SH));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static UnityEngine.UI.Button CreateNormalizedShopButton(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            Sprite sprite, bool includeUpperCardHitbox,
+            out RectTransform rt)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedShopBox(go, x1, y1, x2, y2);
+            rt = go.GetComponent<RectTransform>();
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.82f, 0.90f, 1f);
+            cb.disabledColor = Color.white;
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            if (includeUpperCardHitbox)
+            {
+                var cardHit = new GameObject("CardBodyHitbox");
+                cardHit.transform.SetParent(go.transform, false);
+                var cRt = cardHit.AddComponent<RectTransform>();
+                cRt.anchorMin = new Vector2(-0.10f, 1f);
+                cRt.anchorMax = new Vector2(1.10f, 4.35f);
+                cRt.offsetMin = Vector2.zero;
+                cRt.offsetMax = Vector2.zero;
+                var cImg = cardHit.AddComponent<UnityEngine.UI.Image>();
+                cImg.color = new Color(0f, 0f, 0f, 0f);
+                cImg.raycastTarget = true;
+            }
+
+            return btn;
+        }
+
+        private static void BuildDailyPanel(Transform parent, ShopAndDailyView view, Dictionary<string, Sprite> sprites)
+        {
+            Sprite dialogSp = GetSprite(sprites, "DailyReward_Dialog_Exact");
+            Sprite closeSp = GetSprite(sprites, "DailyReward_CloseX_Exact");
+            Sprite claimSp = GetSprite(sprites, "DailyReward_BtnClaim_Exact");
+            Sprite checkSp = GetSprite(sprites, "DailyReward_Checkmark_Exact");
+
+            // Her ekran oranında üstten/alttan/yandan kesilmeyi önleyen güvenli modal çerçeve (modeller/GÜNLÜK-ÖDÜL EKRAN.jpg orantısıyla birebir)
+            var safeFrame = new GameObject("DailyRewardSafeBounds");
+            safeFrame.transform.SetParent(parent, false);
+            var safeRt = safeFrame.AddComponent<RectTransform>();
+            safeRt.anchorMin = new Vector2(0.05f, 0.035f);
+            safeRt.anchorMax = new Vector2(0.95f, 0.945f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var win = new GameObject("DailyRewardWindow");
+            win.transform.SetParent(safeFrame.transform, false);
+            win.AddComponent<RectTransform>();
+            var arf = win.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            arf.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 1456f / 974f;
+
+            var winImg = win.AddComponent<UnityEngine.UI.Image>();
+            winImg.sprite = dialogSp;
+            winImg.preserveAspect = false;
+            winImg.color = Color.white;
+            winImg.raycastTarget = true;
+
+            // Sağ Üst Kırmızı X Kapatma Butonu
+            UnityEngine.UI.Button closeBtn = CreateNormalizedDailyButton("DailyCloseButton", win.transform, 1590f, 95f, 1692f, 197f, closeSp, dimWhenDisabled: false);
+
+            // Alt Orta Parlak Neon Yeşil "CLAIM REWARD" + Hediye Kutusu Butonu
+            UnityEngine.UI.Button claimBtn = CreateNormalizedDailyButton("ClaimDailyButton", win.transform, 736f, 886f, 1202f, 1030f, claimSp, dimWhenDisabled: true);
+
+            // DAY 3 .. DAY 7 Kartları Üzerinde Dinamik 3D Yeşil Onay İşareti (Ödül alındığında anında belirir!)
+            var checkPositions = new (string name, float x1, float y1, float x2, float y2)[]
+            {
+                ("Day3Checkmark", 1016f, 326f, 1138f, 438f),
+                ("Day4Checkmark",  402f, 646f,  524f, 758f),
+                ("Day5Checkmark",  712f, 646f,  834f, 758f),
+                ("Day6Checkmark", 1016f, 646f, 1138f, 758f),
+                ("Day7Checkmark", 1378f, 460f, 1518f, 588f),
+            };
+
+            var checkImgs = new List<UnityEngine.UI.Image>(checkPositions.Length);
+            for (int i = 0; i < checkPositions.Length; i++)
+            {
+                var cp = checkPositions[i];
+                var chkGo = new GameObject(cp.name);
+                chkGo.transform.SetParent(win.transform, false);
+                SetNormalizedDailyBox(chkGo, cp.x1, cp.y1, cp.x2, cp.y2);
+                var chkImg = chkGo.AddComponent<UnityEngine.UI.Image>();
+                chkImg.sprite = checkSp;
+                chkImg.preserveAspect = true;
+                chkImg.color = Color.white;
+                chkImg.raycastTarget = false;
+                chkGo.SetActive(false);
+                checkImgs.Add(chkImg);
+            }
+
+            view.WireDailyReferences(closeBtn, claimBtn, null, checkImgs);
+        }
+
+        private static void SetNormalizedDailyBox(GameObject go, float x1, float y1, float x2, float y2)
+        {
+            const float WX = 242f, WY = 62f, WW = 1456f, WH = 974f;
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2((x1 - WX) / WW, 1f - ((y2 - WY) / WH));
+            rt.anchorMax = new Vector2((x2 - WX) / WW, 1f - ((y1 - WY) / WH));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static UnityEngine.UI.Button CreateNormalizedDailyButton(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            Sprite sprite, bool dimWhenDisabled)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedDailyBox(go, x1, y1, x2, y2);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.82f, 0.90f, 1f);
+            cb.disabledColor = dimWhenDisabled ? new Color(0.62f, 0.68f, 0.72f, 0.92f) : Color.white;
+            cb.selectedColor = Color.white;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            return btn;
+        }
+
+        private static void BuildSettingsPanel(Transform parent, SettingsView view, Dictionary<string, Sprite> sprites)
+        {
+            Sprite dialogBaseSprite = GetSprite(sprites, "Settings_Dialog_Exact");
+            Sprite closeSp = GetSprite(sprites, "Settings_CloseX_Exact");
+            Sprite toggleOnSp = GetSprite(sprites, "Settings_ToggleOn_Exact");
+            Sprite toggleOffSp = GetSprite(sprites, "Settings_ToggleOff_Exact");
+            Sprite qActiveSp = GetSprite(sprites, "Settings_QualityActive_Exact");
+            Sprite qIdleSp = GetSprite(sprites, "Settings_QualityIdle_Exact");
+            Sprite trackSp = GetSprite(sprites, "Settings_SliderTrack_Exact");
+            Sprite fillSp = GetSprite(sprites, "Settings_SliderFill_Exact");
+            Sprite knobSp = GetSprite(sprites, "Settings_SliderKnob_Exact");
+            Sprite langBoxSp = GetSprite(sprites, "Settings_LangBox_Exact");
+            Sprite cloudSp = GetSprite(sprites, "Settings_BtnCloudSave_Exact");
+            Sprite supSp = GetSprite(sprites, "Settings_BtnSupport_Exact");
+
+            // Güvenli dış çerçeve alanı (sol/sağ %14, alt %8, üst %9 boşluk -> her ekran oranında tam sığar ve arkadaki menü kartları görünür!)
+            var safeFrame = new GameObject("SettingsSafeBounds");
+            safeFrame.transform.SetParent(parent, false);
+            var safeRt = safeFrame.AddComponent<RectTransform>();
+            safeRt.anchorMin = new Vector2(0.14f, 0.07f);
+            safeRt.anchorMax = new Vector2(0.86f, 0.92f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var win = new GameObject("SettingsWindow");
+            win.transform.SetParent(safeFrame.transform, false);
+            win.AddComponent<RectTransform>();
+            var arf = win.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            arf.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 1350f / 940f;
+
+            var winImg = win.AddComponent<UnityEngine.UI.Image>();
+            winImg.sprite = dialogBaseSprite;
+            winImg.preserveAspect = false;
+            winImg.color = Color.white;
+            winImg.raycastTarget = true;
+
+            // Sağ Üst Kapatma (X)
+            var closeBtn = CreateNormalizedSpriteButton("CloseButton", win.transform, 1525f, 113f, 1635f, 223f, closeSp, string.Empty, 0f, out _, out _);
+
+            // Sol Sütun: Music & SFX Sliders
+            var musicSlider = CreateNormalizedSlider("MusicSlider", win.transform, 514f, 352f, 946f, 388f, trackSp, fillSp, knobSp, 0.72f);
+            var sfxSlider = CreateNormalizedSlider("SfxSlider", win.transform, 514f, 509f, 946f, 545f, trackSp, fillSp, knobSp, 0.66f);
+
+            // Sol Alt: Graphics Quality (LOW / MEDIUM / HIGH)
+            var lowBtn = CreateNormalizedSpriteButton("QualityLowBtn", win.transform, 378f, 680f, 584f, 786f, qIdleSp, "LOW", 26f, out var lowImg, out var lowLbl);
+            var medBtn = CreateNormalizedSpriteButton("QualityMedBtn", win.transform, 578f, 680f, 784f, 786f, qIdleSp, "MEDIUM", 26f, out var medImg, out var medLbl);
+            var highBtn = CreateNormalizedSpriteButton("QualityHighBtn", win.transform, 775f, 680f, 981f, 786f, qActiveSp, "HIGH", 27f, out var highImg, out var highLbl);
+
+            // Sağ Sütun: Vibration, Notifications, Battery Saver Toggles
+            var vibBtn = CreateNormalizedSpriteButton("VibrationToggleBtn", win.transform, 1371f, 278f, 1531f, 362f, toggleOnSp, string.Empty, 0f, out var vibImg, out _);
+            var notifBtn = CreateNormalizedSpriteButton("NotificationsToggleBtn", win.transform, 1371f, 384f, 1531f, 468f, toggleOnSp, string.Empty, 0f, out var notifImg, out _);
+            var batBtn = CreateNormalizedSpriteButton("BatteryToggleBtn", win.transform, 1371f, 489f, 1531f, 573f, toggleOffSp, string.Empty, 0f, out var batImg, out _);
+
+            // Sağ Alt: Language Dropdown
+            var langBtn = CreateNormalizedSpriteButton("LanguageDropdownBtn", win.transform, 1122f, 689f, 1530f, 776f, langBoxSp, "ENGLISH / TÜRKÇE", 24f, out _, out var langTxt);
+            if (langTxt != null)
+            {
+                langTxt.alignment = TextAlignmentOptions.Left;
+                langTxt.rectTransform.offsetMin = new Vector2(24f, 0f);
+                langTxt.rectTransform.offsetMax = new Vector2(-62f, 0f);
+            }
+
+            // Alt Orta: Cloud Save & Support
+            var cloudBtn = CreateNormalizedSpriteButton("CloudSaveBtn", win.transform, 540f, 845f, 952f, 956f, cloudSp, string.Empty, 0f, out _, out _);
+            var supportBtn = CreateNormalizedSpriteButton("SupportBtn", win.transform, 968f, 845f, 1380f, 956f, supSp, string.Empty, 0f, out _, out _);
+
+            view.WireExactReferences(
+                closeBtn, musicSlider, sfxSlider,
+                toggleOnSp, toggleOffSp,
+                vibBtn, vibImg,
+                notifBtn, notifImg,
+                batBtn, batImg,
+                qActiveSp, qIdleSp,
+                lowBtn, lowImg, lowLbl,
+                medBtn, medImg, medLbl,
+                highBtn, highImg, highLbl,
+                langBtn, langTxt,
+                cloudBtn, supportBtn);
+        }
+
+        private static RectTransform SetNormalizedWindowBox(GameObject go, float x1, float y1, float x2, float y2)
+        {
+            const float WinX = 295f, WinY = 72f, WinW = 1350f, WinH = 940f;
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2((x1 - WinX) / WinW, 1f - ((y2 - WinY) / WinH));
+            rt.anchorMax = new Vector2((x2 - WinX) / WinW, 1f - ((y1 - WinY) / WinH));
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            return rt;
+        }
+
+        private static UnityEngine.UI.Button CreateNormalizedSpriteButton(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            Sprite sprite, string text, float fontSize,
+            out UnityEngine.UI.Image img, out TMP_Text label)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedWindowBox(go, x1, y1, x2, y2);
+
+            img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+
+            if (!string.IsNullOrEmpty(text))
+            {
+                label = CreateLabel("Label", go.transform, text, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, fontSize, TextAlignmentOptions.Center);
+                label.fontStyle = FontStyles.Bold;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 12f;
+                label.fontSizeMax = fontSize;
+            }
+            else
+            {
+                label = null;
+            }
+            return btn;
+        }
+
+        private static UnityEngine.UI.Slider CreateNormalizedSlider(
+            string name, Transform winParent,
+            float x1, float y1, float x2, float y2,
+            Sprite trackSprite, Sprite fillSprite, Sprite knobSprite, float initialVal)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(winParent, false);
+            SetNormalizedWindowBox(go, x1, y1, x2, y2);
+
+            var bg = go.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = trackSprite;
+            bg.type = UnityEngine.UI.Image.Type.Sliced;
+            bg.color = Color.white;
+
+            var fillArea = new GameObject("Fill Area");
+            fillArea.transform.SetParent(go.transform, false);
+            var faRt = fillArea.AddComponent<RectTransform>();
+            faRt.anchorMin = Vector2.zero; faRt.anchorMax = Vector2.one;
+            faRt.offsetMin = new Vector2(0f, -2f); faRt.offsetMax = new Vector2(0f, 2f);
+
+            var fill = new GameObject("Fill");
+            fill.transform.SetParent(fillArea.transform, false);
+            var fRt = fill.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero; fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero; fRt.offsetMax = Vector2.zero;
+            var fillImg = fill.AddComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = fillSprite;
+            fillImg.type = UnityEngine.UI.Image.Type.Sliced;
+            fillImg.color = Color.white;
+
+            var handleArea = new GameObject("Handle Slide Area");
+            handleArea.transform.SetParent(go.transform, false);
+            var haRt = handleArea.AddComponent<RectTransform>();
+            haRt.anchorMin = Vector2.zero; haRt.anchorMax = Vector2.one;
+            haRt.offsetMin = new Vector2(16f, -10f); haRt.offsetMax = new Vector2(-16f, 10f);
+
+            var handle = new GameObject("Handle");
+            handle.transform.SetParent(handleArea.transform, false);
+            var hRt = handle.AddComponent<RectTransform>();
+            hRt.sizeDelta = new Vector2(56f, 0f);
+            var hImg = handle.AddComponent<UnityEngine.UI.Image>();
+            hImg.sprite = knobSprite;
+            hImg.preserveAspect = true;
+            hImg.color = Color.white;
+
+            var slider = go.AddComponent<UnityEngine.UI.Slider>();
+            slider.fillRect = fRt;
+            slider.handleRect = hRt;
+            slider.targetGraphic = hImg;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = initialVal;
+            return slider;
+        }
+
+        #region UI Factory Helpers
+
+        private static GameObject CreateFullscreenPanel(string name, Transform parent, Color bgColor)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            if (bgColor.a > 0.001f)
+            {
+                var img = go.AddComponent<UnityEngine.UI.Image>();
+                img.color = bgColor;
+            }
+            return go;
+        }
+
+        private static GameObject CreateStyledCard(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size, Color fill, Color border, Sprite customSprite = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = fill;
+            img.raycastTarget = false;
+
+            if (customSprite != null)
+            {
+                img.sprite = customSprite;
+                img.type = UnityEngine.UI.Image.Type.Sliced;
+            }
+            else
+            {
+                var outline = go.AddComponent<UnityEngine.UI.Outline>();
+                outline.effectColor = border;
+                outline.effectDistance = new Vector2(2.5f, -2.5f);
+            }
+            return go;
+        }
+
+        private static UnityEngine.UI.Button CreateIconMenuCard(string name, Transform parent, string title, Sprite icon, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size, Color fill, Color border, Sprite cardSprite = null)
+        {
+            GameObject card = CreateStyledCard(name, parent, aMin, aMax, pivot, pos, size, fill, border, cardSprite);
+            var img = card.GetComponent<UnityEngine.UI.Image>();
+            img.raycastTarget = true;
+
+            var btn = card.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+
+            CreateIconImage("Icon", card.transform, icon, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(size.x * 0.62f, size.x * 0.62f));
+            TMP_Text lbl = CreateLabel("Label", card.transform, title, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(-12f, 40f), 20f, TextAlignmentOptions.Center);
+            lbl.fontStyle = FontStyles.Bold;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Image CreateIconImage(string name, Transform parent, Sprite sprite, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private static TMP_Text CreateLabel(string name, Transform parent, string text, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size, float fontSize, TextAlignmentOptions align)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.color = Color.white;
+            tmp.alignment = align;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button CreateButton(string name, Transform parent, string text, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size, Color bgColor, out TMP_Text label, Sprite customSprite = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = bgColor;
+            if (customSprite != null)
+            {
+                img.sprite = customSprite;
+                img.type = UnityEngine.UI.Image.Type.Sliced;
+            }
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+
+            label = CreateLabel("Label", go.transform, text, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 26f, TextAlignmentOptions.Center);
+            return btn;
+        }
+
+        private static UnityEngine.UI.Slider CreateSimpleSlider(string name, Transform parent, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var bg = go.AddComponent<UnityEngine.UI.Image>();
+            bg.color = new Color(0.15f, 0.2f, 0.3f, 1f);
+
+            var fillArea = new GameObject("Fill Area");
+            fillArea.transform.SetParent(go.transform, false);
+            var faRt = fillArea.AddComponent<RectTransform>();
+            faRt.anchorMin = Vector2.zero; faRt.anchorMax = Vector2.one;
+            faRt.offsetMin = Vector2.zero; faRt.offsetMax = Vector2.zero;
+
+            var fill = new GameObject("Fill");
+            fill.transform.SetParent(fillArea.transform, false);
+            var fRt = fill.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero; fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero; fRt.offsetMax = Vector2.zero;
+            var fillImg = fill.AddComponent<UnityEngine.UI.Image>();
+            fillImg.color = new Color(0.1f, 0.85f, 1f, 1f);
+
+            var slider = go.AddComponent<UnityEngine.UI.Slider>();
+            slider.fillRect = fRt;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 0f;
+            return slider;
+        }
+
+        private static GameObject FindOrCreateRoot(Scene scene, string name)
+        {
+            foreach (var r in scene.GetRootGameObjects())
+            {
+                if (r.name == name) return r;
+            }
+            return new GameObject(name);
+        }
+
+        private static T EnsureManager<T>(GameObject parent, string name) where T : Component
+        {
+            Transform child = parent.transform.Find(name);
+            if (child != null && child.TryGetComponent<T>(out T existing))
+            {
+                return existing;
+            }
+            var go = new GameObject(name);
+            go.transform.SetParent(parent.transform, false);
+            return go.AddComponent<T>();
+        }
+
+        #endregion
+    }
+}

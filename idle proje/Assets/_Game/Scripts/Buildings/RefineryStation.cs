@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AstroCore.Core;
 using AstroCore.Data;
+using AstroCore.Planets;
 using UnityEngine;
 
 namespace AstroCore.Buildings
@@ -72,6 +73,10 @@ namespace AstroCore.Buildings
             }
 
             EventBus.Publish(new OreDeliveredEvent(resource.resourceId, amount));
+            if (PlanetManager.Instance != null)
+            {
+                PlanetManager.Instance.RecordMinedProgress(amount.ToDouble());
+            }
             OnRefineryUpdated?.Invoke(this);
         }
 

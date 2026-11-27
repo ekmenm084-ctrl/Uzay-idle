@@ -1,6 +1,7 @@
 using AstroCore.Buildings;
 using AstroCore.Core;
 using AstroCore.Data;
+using AstroCore.Economy;
 using UnityEngine;
 
 namespace AstroCore.Drones
@@ -148,7 +149,9 @@ namespace AstroCore.Drones
 
             SetLaserVisual(false);
 
-            BigNumber capacity = config != null ? config.GetCarryCapacity(upgradeLevel) : new BigNumber(10);
+            BigNumber baseCapacity = config != null ? config.GetCarryCapacity(upgradeLevel) : new BigNumber(10);
+            float cargoMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.CargoCapacityMultiplier : 1f;
+            BigNumber capacity = (baseCapacity * cargoMult).Floor();
             BigNumber extracted = targetMine != null ? targetMine.ExtractOre(capacity) : BigNumber.Zero;
 
             if (extracted > BigNumber.Zero)
@@ -198,7 +201,8 @@ namespace AstroCore.Drones
 
         private bool MoveAndTiltTowards(Vector3 destination, float speedMultiplier)
         {
-            float speed = (config != null ? config.baseMoveSpeed : 6.5f) * speedMultiplier;
+            float thrusterBoost = UpgradeManager.Instance != null ? UpgradeManager.Instance.FlightThrustersMultiplier : 1f;
+            float speed = (config != null ? config.baseMoveSpeed : 6.5f) * speedMultiplier * thrusterBoost;
             Vector3 toTarget = destination - transform.position;
             float distance = toTarget.magnitude;
 

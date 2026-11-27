@@ -115,7 +115,7 @@ namespace AstroCore.Core
         {
             if (IsZero || exponent < 0) return mantissa < 0 ? new BigNumber(-1d) : Zero;
             if (exponent >= 15) return this;
-            return new BigNumber(Math.Floor(ToDouble()));
+            return new BigNumber(Math.Floor(ToDouble() + 1e-9d));
         }
 
         /// <summary>

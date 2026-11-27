@@ -13,6 +13,7 @@ namespace AstroCore.Drones
     {
         [Header("Bağlantılar")]
         [SerializeField] private DroneConfigSO defaultDroneConfig;
+        [SerializeField] private DroneController dronePrefab;
         [SerializeField] private RefineryStation refinery;
         [SerializeField] private List<MiningStation> miningStations = new List<MiningStation>();
         [SerializeField] private List<DroneController> activeDrones = new List<DroneController>();
@@ -36,9 +37,11 @@ namespace AstroCore.Drones
             DroneConfigSO droneConfig,
             RefineryStation refineryStation,
             IEnumerable<MiningStation> mines,
-            IEnumerable<DroneController> initialDrones)
+            IEnumerable<DroneController> initialDrones,
+            DroneController prefab = null)
         {
             defaultDroneConfig = droneConfig;
+            if (prefab != null) dronePrefab = prefab;
             refinery = refineryStation;
 
             miningStations.Clear();
@@ -46,6 +49,19 @@ namespace AstroCore.Drones
 
             activeDrones.Clear();
             if (initialDrones != null) activeDrones.AddRange(initialDrones);
+        }
+
+        public DroneController SpawnAdditionalDrone()
+        {
+            DroneController source = dronePrefab != null ? dronePrefab : (activeDrones.Count > 0 ? activeDrones[0] : null);
+            if (source == null) return null;
+
+            Vector3 spawnPos = HubHoverPosition + new Vector3(UnityEngine.Random.Range(-1.5f, 1.5f), 0f, UnityEngine.Random.Range(-1.5f, 1.5f));
+            DroneController spawned = Instantiate(source, spawnPos, Quaternion.identity, transform.parent);
+            spawned.name = $"HarvesterDrone_{activeDrones.Count + 1:00}";
+            spawned.BindHubAndRefinery(this, refinery, defaultDroneConfig);
+            activeDrones.Add(spawned);
+            return spawned;
         }
 
         /// <summary>

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c75413645ffa12645a51a0d5ceddecde, type: 3}
+  m_Name: DailyRewards_7Day
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.DailyRewardScheduleSO
+  days:
+  - dayNumber: 1
+    label: Space Credits
+    currency: 0
+    amount: 250
+  - dayNumber: 2
+    label: Crystal Shards
+    currency: 3
+    amount: 25
+  - dayNumber: 3
+    label: Plasma Fuel
+    currency: 4
+    amount: 30
+  - dayNumber: 4
+    label: Gold Ingot
+    currency: 5
+    amount: 15
+  - dayNumber: 5
+    label: Rare Chest
+    currency: 0
+    amount: 600
+  - dayNumber: 6
+    label: Mystery Pod
+    currency: 3
+    amount: 50
+  - dayNumber: 7
+    label: Grand Prize
+    currency: 0
+    amount: 2000

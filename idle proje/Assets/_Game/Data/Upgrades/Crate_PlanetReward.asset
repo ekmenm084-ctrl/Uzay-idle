@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98db01b5526c4a7468d00769f7200393, type: 3}
+  m_Name: Crate_PlanetReward
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CrateDefinitionSO
+  crateType: 4
+  displayName: Plasma Fuel Pack
+  description: "Temel uzay kredisi ve kristal par\xE7alar\u0131 i\xE7erir."
+  costCurrency: 0
+  costAmount: 12000
+  lootTable:
+  - label: "Ana \xD6d\xFCl"
+    currency: 4
+    minAmount: 80
+    maxAmount: 140
+    weight: 75
+  - label: Bonus Kredi
+    currency: 0
+    minAmount: 150
+    maxAmount: 400
+    weight: 25
