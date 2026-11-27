@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3a8c4c064ce97a448e0b8ce61a4bc71, type: 3}
+  m_Name: Char_03_Miner
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CharacterDefinitionSO
+  characterId: Miner
+  displayName: MINER
+  roleSubtitle: "Ba\u015F Madenci"
+  bonusDescription: "+%25 Kaz\u0131 H\u0131z\u0131"
+  accentColor: {r: 1, g: 0.62, b: 0.18, a: 1}
+  portraitSprite: {fileID: 21300000, guid: 9229fc97ae824dc47bc431a7a402e69b, type: 3}
+  character3DPrefab: {fileID: 3309661157074711297, guid: 26d2fe7decd23df428d5545aed3a83d5, type: 3}

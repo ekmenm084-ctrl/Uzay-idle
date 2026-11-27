@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Economy;
 using AstroCore.Planets;
@@ -43,8 +44,9 @@ namespace AstroCore.SaveSystem
         public int droneHangarLevel = 1;
         public int flightThrustersLevel = 1;
 
-        // Gezegen İlerlemesi
+        // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
+        public string selectedCharacterId = "Commander";
         public List<PlanetRuntimeProgress> planetProgress = new List<PlanetRuntimeProgress>();
 
         // Günlük Ödül (DAY 1 & DAY 2 alınmış, DAY 3 TODAY hazır olarak başlar)
@@ -148,6 +150,11 @@ namespace AstroCore.SaveSystem
                 data.planetProgress = PlanetManager.Instance.ExportProgressSnapshot();
             }
 
+            if (CharacterManager.Instance != null)
+            {
+                data.selectedCharacterId = CharacterManager.Instance.SelectedCharacterId;
+            }
+
             if (RewardService.Instance != null)
             {
                 data.dailyClaimedCount = RewardService.Instance.ClaimedDaysCount;
@@ -198,6 +205,11 @@ namespace AstroCore.SaveSystem
                 if (PlanetManager.Instance != null)
                 {
                     PlanetManager.Instance.RestoreProgress(data.activePlanetId, data.planetProgress);
+                }
+
+                if (CharacterManager.Instance != null && !string.IsNullOrEmpty(data.selectedCharacterId))
+                {
+                    CharacterManager.Instance.RestoreSelectedCharacter(data.selectedCharacterId);
                 }
 
                 if (RewardService.Instance != null)

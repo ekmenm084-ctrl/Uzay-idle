@@ -21,6 +21,7 @@ namespace AstroCore.UI
         [SerializeField] private UnityEngine.UI.Button dailyRewardButton;
         [SerializeField] private UnityEngine.UI.Button quickDailyGoldButton;
         [SerializeField] private UnityEngine.UI.Button settingsButton;
+        [SerializeField] private UnityEngine.UI.Button characterSelectButton;
 
         [Header("Kaynak Metinleri")]
         [SerializeField] private TMP_Text creditsText;
@@ -37,6 +38,7 @@ namespace AstroCore.UI
             if (dailyRewardButton != null) dailyRewardButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.DailyReward));
             if (quickDailyGoldButton != null) quickDailyGoldButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.DailyReward));
             if (settingsButton != null) settingsButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.Settings));
+            if (characterSelectButton != null) characterSelectButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.CharacterSelect));
         }
 
         private void OnEnable()
@@ -61,7 +63,8 @@ namespace AstroCore.UI
             UnityEngine.UI.Button settings,
             TMP_Text credits,
             TMP_Text shards,
-            TMP_Text rightCredits)
+            TMP_Text rightCredits,
+            UnityEngine.UI.Button characterBtn = null)
         {
             playButton = play;
             galaxyMapButton = map;
@@ -71,6 +74,7 @@ namespace AstroCore.UI
             dailyRewardButton = daily;
             quickDailyGoldButton = quickDaily;
             settingsButton = settings;
+            characterSelectButton = characterBtn;
             creditsText = credits;
             shardsText = shards;
             rightCreditsText = rightCredits;

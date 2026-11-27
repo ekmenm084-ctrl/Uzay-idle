@@ -10,7 +10,8 @@ namespace AstroCore.UI
         Shop = 3,
         DailyReward = 4,
         Settings = 5,
-        Hangar = 6
+        Hangar = 6,
+        CharacterSelect = 7
     }
 
     /// <summary>
@@ -28,6 +29,7 @@ namespace AstroCore.UI
         [SerializeField] private GameObject dailyRewardPanel;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject hangarPanel;
+        [SerializeField] private GameObject characterSelectPanel;
 
         [Header("Başlangıç Modu")]
         [SerializeField] private UIScreenType initialScreen = UIScreenType.MainMenu;
@@ -63,7 +65,8 @@ namespace AstroCore.UI
             GameObject dailyReward,
             GameObject settings,
             GameObject hangar,
-            UIScreenType startScreen = UIScreenType.MainMenu)
+            UIScreenType startScreen = UIScreenType.MainMenu,
+            GameObject characterSelect = null)
         {
             mainMenuPanel = mainMenu;
             gameplayHudPanel = hud;
@@ -72,6 +75,7 @@ namespace AstroCore.UI
             dailyRewardPanel = dailyReward;
             settingsPanel = settings;
             hangarPanel = hangar;
+            characterSelectPanel = characterSelect;
             initialScreen = startScreen;
             ShowScreen(startScreen);
         }
@@ -94,6 +98,7 @@ namespace AstroCore.UI
             SetActiveSafe(dailyRewardPanel, screen == UIScreenType.DailyReward);
             SetActiveSafe(settingsPanel, screen == UIScreenType.Settings);
             SetActiveSafe(hangarPanel, screen == UIScreenType.Hangar);
+            SetActiveSafe(characterSelectPanel, screen == UIScreenType.CharacterSelect);
         }
 
         public void CloseSettings()
@@ -111,7 +116,8 @@ namespace AstroCore.UI
             return s == UIScreenType.Settings
                 || s == UIScreenType.DailyReward
                 || s == UIScreenType.Hangar
-                || s == UIScreenType.Shop;
+                || s == UIScreenType.Shop
+                || s == UIScreenType.CharacterSelect;
         }
 
         private static void SetActiveSafe(GameObject go, bool active)

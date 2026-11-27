@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3a8c4c064ce97a448e0b8ce61a4bc71, type: 3}
+  m_Name: Char_06_Mechanic
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CharacterDefinitionSO
+  characterId: Mechanic
+  displayName: MECHANIC
+  roleSubtitle: "Mekanik Ustas\u0131"
+  bonusDescription: +%25 Kargo Kapasitesi
+  accentColor: {r: 1, g: 0.38, b: 0.34, a: 1}
+  portraitSprite: {fileID: 21300000, guid: 42046a0228026534bbd7a96afb9cf006, type: 3}
+  character3DPrefab: {fileID: 2520843442740458391, guid: c43ade3698f314544b910ca325585274, type: 3}

@@ -47,11 +47,14 @@ namespace AstroCore.EditorTools
             var upgrades = CreateUpgrades();
             var crates = CreateCrates();
             var daily = CreateDailySchedule();
+            var characters = CharacterSystemBuilder.BuildAssetsAndPrefabs(sprites);
 
             Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             WireManagers(scene, planets, upgrades, crates, daily);
+            GameObject coreRoot = FindOrCreateRoot(scene, "--- CORE & MANAGERS ---");
+            CharacterSystemBuilder.WireSceneAndPreviewStage(scene, coreRoot, characters, out GameObject stageRoot, out Camera prevCam, out Transform turntableMount);
             EnsureMiningDepletionComponents(scene);
-            BuildAndWireCanvasUI(scene, planets, crates, sprites);
+            BuildAndWireCanvasUI(scene, planets, crates, sprites, characters, stageRoot, prevCam, turntableMount);
 
             EditorSceneManager.SaveScene(scene, MainScenePath);
             AssetDatabase.SaveAssets();
@@ -114,7 +117,8 @@ namespace AstroCore.EditorTools
                         || fileName == "GalaxyMap_Backdrop_Exact"
                         || fileName == "DailyReward_Dialog_Exact"
                         || fileName == "Hangar_Dialog_Exact"
-                        || fileName == "Shop_Dialog_Exact";
+                        || fileName == "Shop_Dialog_Exact"
+                        || fileName == "CharacterSelect_Dialog_Exact";
                     int targetMaxSize = highResExact ? 2048 : importer.maxTextureSize;
                     TextureImporterCompression targetComp = highResExact ? TextureImporterCompression.Uncompressed : importer.textureCompression;
 
@@ -348,7 +352,15 @@ namespace AstroCore.EditorTools
             }
         }
 
-        private static void BuildAndWireCanvasUI(Scene scene, List<PlanetConfigSO> planets, List<CrateDefinitionSO> crates, Dictionary<string, Sprite> sprites)
+        private static void BuildAndWireCanvasUI(
+            Scene scene,
+            List<PlanetConfigSO> planets,
+            List<CrateDefinitionSO> crates,
+            Dictionary<string, Sprite> sprites,
+            List<CharacterDefinitionSO> characters = null,
+            GameObject charStageRoot = null,
+            Camera charPrevCam = null,
+            Transform charTurntableMount = null)
         {
             foreach (var rootObj in scene.GetRootGameObjects())
             {
@@ -406,8 +418,15 @@ namespace AstroCore.EditorTools
             var settingsView = settingsPanel.AddComponent<SettingsView>();
             BuildSettingsPanel(settingsPanel.transform, settingsView, sprites);
 
+            // 7. 3D Karakter Seçim Paneli ("KARAKTER SEÇ" Modal Overlay)
+            GameObject charSelectPanel = null;
+            if (characters != null)
+            {
+                charSelectPanel = CharacterSystemBuilder.BuildCharacterSelectPanel(canvasGo.transform, sprites, characters, charStageRoot, charPrevCam, charTurntableMount);
+            }
+
             // Oyun Ana Menü ile başlar!
-            uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu);
+            uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu, charSelectPanel);
             EditorUtility.SetDirty(canvasGo);
         }
 
@@ -437,6 +456,12 @@ namespace AstroCore.EditorTools
                 1654f, 58f, 1774f, 118f,
                 "180", 36f, new Color(0.52f, 0.91f, 1.00f, 1f), TextAlignmentOptions.Midline);
 
+            // SOL ORTA: "KARAKTER SEÇ" 3D Karakter Seçim Kartı (Sağdaki DAILY REWARD kartıyla tam simetrik!)
+            var charSelectBtn = CreateExactMainMenuButton("CharacterSelectCard", artRoot.transform, 70f, 666f, 230f, 804f, GetSprite(sprites, "MainMenu_Btn_Characters_Exact"), includeBottomLabelHitbox: true);
+            TMP_Text charBtnLbl = CreateNormalizedMenuCounter("CharacterSelectLabel", artRoot.transform, 52f, 806f, 248f, 844f, "KARAKTER SEÇ", 24f, Color.white, TextAlignmentOptions.Midline);
+            charBtnLbl.outlineWidth = 0.2f;
+            charBtnLbl.outlineColor = new Color(0.02f, 0.06f, 0.14f, 0.95f);
+
             // SOL ALT 3 KART: GALAXY MAP | HANGAR | SHOP (Tek ve temiz GALAXY MAP butonu)
             var mapBtn = CreateExactMainMenuButton("GalaxyMapCard", artRoot.transform, 70f, 868f, 230f, 1028f, GetSprite(sprites, "MainMenu_Btn_GalaxyMap_Exact"), includeBottomLabelHitbox: true);
             var hangarBtn = CreateExactMainMenuButton("HangarCard", artRoot.transform, 256f, 868f, 416f, 1028f, GetSprite(sprites, "MainMenu_Btn_Hangar_Exact"), includeBottomLabelHitbox: true);
@@ -452,7 +477,7 @@ namespace AstroCore.EditorTools
             var dailyBtn = CreateExactMainMenuButton("DailyRewardCard", artRoot.transform, 1506f, 868f, 1666f, 1028f, GetSprite(sprites, "MainMenu_Btn_DailyReward_Exact"), includeBottomLabelHitbox: true);
             var settingsBtn = CreateExactMainMenuButton("SettingsCard", artRoot.transform, 1692f, 868f, 1852f, 1028f, GetSprite(sprites, "MainMenu_Btn_Settings_Exact"), includeBottomLabelHitbox: true);
 
-            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, quickDailyBtn, settingsBtn, crTxt, shTxt, rightGoldTxt);
+            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, quickDailyBtn, settingsBtn, crTxt, shTxt, rightGoldTxt, charSelectBtn);
         }
 
         private static void SetNormalizedMenuBox1080(GameObject go, float x1, float y1, float x2, float y2)

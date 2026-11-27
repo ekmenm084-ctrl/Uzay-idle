@@ -113,4 +113,16 @@ namespace AstroCore.Core
             RewardSummary = rewardSummary;
         }
     }
+
+    public readonly struct CharacterSelectedEvent : IGameEvent
+    {
+        public readonly string CharacterId;
+        public readonly string DisplayName;
+
+        public CharacterSelectedEvent(string characterId, string displayName)
+        {
+            CharacterId = characterId;
+            DisplayName = displayName;
+        }
+    }
 }

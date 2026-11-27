@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3a8c4c064ce97a448e0b8ce61a4bc71, type: 3}
+  m_Name: Char_01_Commander
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CharacterDefinitionSO
+  characterId: Commander
+  displayName: COMMANDER
+  roleSubtitle: "Koloni Komutan\u0131"
+  bonusDescription: "+%15 T\xFCm Maden Geliri"
+  accentColor: {r: 0.24, g: 0.72, b: 1, a: 1}
+  portraitSprite: {fileID: 21300000, guid: 5146ca84ccdced0439628e49e8e53134, type: 3}
+  character3DPrefab: {fileID: 1709362979396394080, guid: fbdbe343cf35da94ca92b9a448049bba, type: 3}

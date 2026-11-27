@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3a8c4c064ce97a448e0b8ce61a4bc71, type: 3}
+  m_Name: Char_05_Scientist
+  m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.CharacterDefinitionSO
+  characterId: Scientist
+  displayName: SCIENTIST
+  roleSubtitle: "Ba\u015F Bilimci"
+  bonusDescription: +%25 Kristal Verimi
+  accentColor: {r: 0.98, g: 0.88, b: 0.28, a: 1}
+  portraitSprite: {fileID: 21300000, guid: 21ebcbc4d90fd4548a37f643222cd03b, type: 3}
+  character3DPrefab: {fileID: 7438414953128677349, guid: 9d9759c4f6b83424681fa3e7ac97eb4d, type: 3}
