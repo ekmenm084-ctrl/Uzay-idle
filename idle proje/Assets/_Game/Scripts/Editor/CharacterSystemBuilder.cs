@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using AstroCore.Characters;
 using AstroCore.Data;
 using AstroCore.Drones;
@@ -41,48 +42,33 @@ namespace AstroCore.EditorTools
             EnsureFolder(PrefabsFolder);
             EnsureFolder(DataFolder);
 
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit == null) urpLit = Shader.Find("Standard");
+            Shader charShader = Shader.Find("AstroCore/StylizedCharacter3D");
+            if (charShader == null) charShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
             var definitions = new List<CharacterDefinitionSO>(Specs.Length);
 
             for (int i = 0; i < Specs.Length; i++)
             {
                 var s = Specs[i];
-                string texPath = $"{ModelsFolder}/Char_{s.id}_Tex.png";
-                string objPath = $"{ModelsFolder}/Char_{s.id}.obj";
+                string meshBinPath = $"{ModelsFolder}/Char_{s.id}.meshbin";
 
-                ConfigureTextureImport(texPath);
-                ConfigureModelImport(objPath);
-
-                Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-                GameObject importedModel = AssetDatabase.LoadAssetAtPath<GameObject>(objPath);
-
-                // URP Lit Materyal (Default-Material asla kullanılmaz)
+                // Gerçek 360° Vertex-Lit PBR Materyal (Sıfır UV dikişi, Default-Material asla kullanılmaz)
                 string matPath = $"{MatsFolder}/Mat_Char_{s.id}.mat";
                 Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (mat == null)
                 {
-                    mat = new Material(urpLit);
+                    mat = new Material(charShader);
                     AssetDatabase.CreateAsset(mat, matPath);
                 }
-                mat.shader = urpLit;
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                mat.shader = charShader;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.08f);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.0f);
-                if (mat.HasProperty("_EmissionColor"))
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetTexture("_EmissionMap", tex);
-                    mat.SetColor("_EmissionColor", new Color(0.30f, 0.30f, 0.32f, 1f));
-                }
+                if (mat.HasProperty("_AmbientFloor")) mat.SetFloat("_AmbientFloor", 0.36f);
+                if (mat.HasProperty("_RimStrength")) mat.SetFloat("_RimStrength", 0.16f);
                 EditorUtility.SetDirty(mat);
 
-                // Eklemli 3D Prefab (Hips -> Torso -> Head / LeftArm / RightArm, Hips -> LeftLeg / RightLeg)
+                // Tek Parça Gerçek 3D SkinnedMesh Prefab (Hips -> Torso -> Head / LeftArm / RightArm, Hips -> LeftLeg / RightLeg)
                 string prefabPath = $"{PrefabsFolder}/Prefab_Char_{s.id}.prefab";
-                GameObject prefab = BuildArticulatedCharacterPrefab(s.id, importedModel, mat, prefabPath);
+                GameObject prefab = BuildArticulatedCharacterPrefab(s.id, meshBinPath, mat, prefabPath);
 
                 // CharacterDefinitionSO
                 string soPath = $"{DataFolder}/Char_{i + 1:00}_{s.id}.asset";
@@ -380,7 +366,7 @@ namespace AstroCore.EditorTools
             return panel;
         }
 
-        private static GameObject BuildArticulatedCharacterPrefab(string charId, GameObject importedObj, Material mat, string prefabPath)
+        private static GameObject BuildArticulatedCharacterPrefab(string charId, string meshBinPath, Material mat, string prefabPath)
         {
             var root = new GameObject($"Char3D_{charId}");
             var rig = root.AddComponent<CharacterRigController>();
@@ -396,28 +382,24 @@ namespace AstroCore.EditorTools
 
             Transform[] bones = { hips, torso, head, leftArm, rightArm, leftLeg, rightLeg };
 
-            if (importedObj != null)
+            if (File.Exists(meshBinPath))
             {
-                MeshFilter mf = importedObj.GetComponentInChildren<MeshFilter>(true);
-                if (mf != null && mf.sharedMesh != null)
-                {
-                    var meshGo = new GameObject("Body_SkinnedMesh");
-                    meshGo.transform.SetParent(root.transform, false);
-                    meshGo.transform.localPosition = Vector3.zero;
-                    meshGo.transform.localRotation = Quaternion.identity;
+                var meshGo = new GameObject("Body_SkinnedMesh");
+                meshGo.transform.SetParent(root.transform, false);
+                meshGo.transform.localPosition = Vector3.zero;
+                meshGo.transform.localRotation = Quaternion.identity;
 
-                    string skinnedAssetPath = $"{MeshesFolder}/SkinnedMesh_{charId}.asset";
-                    Mesh skinnedMesh = BuildSeamlessSkinnedMeshAsset(mf.sharedMesh, bones, meshGo.transform, skinnedAssetPath);
+                string skinnedAssetPath = $"{MeshesFolder}/SkinnedMesh_{charId}.asset";
+                Mesh skinnedMesh = BuildVolumetricSkinnedMeshFromBin(charId, meshBinPath, bones, meshGo.transform, skinnedAssetPath);
 
-                    var smr = meshGo.AddComponent<SkinnedMeshRenderer>();
-                    smr.sharedMesh = skinnedMesh;
-                    smr.bones = bones;
-                    smr.rootBone = hips;
-                    smr.sharedMaterial = mat;
-                    smr.shadowCastingMode = ShadowCastingMode.On;
-                    smr.receiveShadows = true;
-                    smr.updateWhenOffscreen = true;
-                }
+                var smr = meshGo.AddComponent<SkinnedMeshRenderer>();
+                smr.sharedMesh = skinnedMesh;
+                smr.bones = bones;
+                smr.rootBone = hips;
+                smr.sharedMaterial = mat;
+                smr.shadowCastingMode = ShadowCastingMode.On;
+                smr.receiveShadows = true;
+                smr.updateWhenOffscreen = true;
             }
 
             rig.BindJoints(hips, torso, head, leftArm, rightArm, leftLeg, rightLeg);
@@ -427,53 +409,67 @@ namespace AstroCore.EditorTools
             return savedPrefab;
         }
 
-        private static Mesh BuildSeamlessSkinnedMeshAsset(Mesh src, Transform[] bones, Transform meshTransform, string assetPath)
+        private static Mesh BuildVolumetricSkinnedMeshFromBin(string charId, string binPath, Transform[] bones, Transform meshTransform, string assetPath)
         {
             Mesh m = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
             bool isNew = m == null;
             if (isNew)
             {
-                m = new Mesh { name = $"Skinned_{src.name}" };
+                m = new Mesh { name = $"Skinned3D_{charId}" };
             }
             else
             {
                 m.Clear();
             }
+            m.indexFormat = IndexFormat.UInt32;
 
-            Vector3[] verts = src.vertices;
-            Vector2[] uvs = src.uv;
-            int[] tris = src.triangles;
+            Vector3[] verts;
+            Vector3[] normals;
+            Color[] colors;
+            Vector2[] uv2;
+            int[] tris;
 
-            // Konum bazlı kaynaklanmış (position-welded) pürüzsüz normaller: UV birleşim çizgilerinde %100 sıfır kırılma garantisi!
-            var weldedNormals = new Dictionary<Vector3Int, Vector3>(verts.Length);
-            var keys = new Vector3Int[verts.Length];
-            for (int i = 0; i < verts.Length; i++)
+            using (var fs = File.OpenRead(binPath))
+            using (var br = new BinaryReader(fs))
             {
-                Vector3 v = verts[i];
-                keys[i] = new Vector3Int(
-                    Mathf.RoundToInt(v.x * 10000f),
-                    Mathf.RoundToInt(v.y * 10000f),
-                    Mathf.RoundToInt(v.z * 10000f));
-                if (!weldedNormals.ContainsKey(keys[i]))
+                int vCount = (int)br.ReadUInt32();
+                int tCount = (int)br.ReadUInt32();
+
+                verts = new Vector3[vCount];
+                for (int i = 0; i < vCount; i++)
                 {
-                    weldedNormals[keys[i]] = Vector3.zero;
+                    verts[i] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
                 }
-            }
 
-            for (int t = 0; t < tris.Length; t += 3)
-            {
-                int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
-                Vector3 fn = Vector3.Cross(verts[i1] - verts[i0], verts[i2] - verts[i0]);
-                weldedNormals[keys[i0]] += fn;
-                weldedNormals[keys[i1]] += fn;
-                weldedNormals[keys[i2]] += fn;
-            }
+                normals = new Vector3[vCount];
+                for (int i = 0; i < vCount; i++)
+                {
+                    normals[i] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                }
 
-            var finalNormals = new Vector3[verts.Length];
-            for (int i = 0; i < verts.Length; i++)
-            {
-                Vector3 wn = weldedNormals[keys[i]];
-                finalNormals[i] = wn.sqrMagnitude > 1e-12f ? wn.normalized : Vector3.back;
+                colors = new Color[vCount];
+                for (int i = 0; i < vCount; i++)
+                {
+                    // sRGB -> Linear conversion when project uses Linear color space so vertex colors match concept palette 1:1!
+                    float r = br.ReadSingle();
+                    float g = br.ReadSingle();
+                    float b = br.ReadSingle();
+                    float a = br.ReadSingle();
+                    Color c = new Color(r, g, b, a);
+                    colors[i] = QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+                }
+
+                uv2 = new Vector2[vCount];
+                for (int i = 0; i < vCount; i++)
+                {
+                    uv2[i] = new Vector2(br.ReadSingle(), br.ReadSingle());
+                }
+
+                tris = new int[tCount * 3];
+                for (int i = 0; i < tris.Length; i++)
+                {
+                    tris[i] = br.ReadInt32();
+                }
             }
 
             // Yumuşak geçişli kemik ağırlıkları (0:Hips, 1:Torso, 2:Head, 3:LeftArm, 4:RightArm, 5:LeftLeg, 6:RightLeg)
@@ -481,12 +477,12 @@ namespace AstroCore.EditorTools
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 v = verts[i];
-                float wHead = Mathf.SmoothStep(0f, 1f, (v.y - 1.26f) / 0.14f);
-                float wLegs = Mathf.SmoothStep(0f, 1f, (0.88f - v.y) / 0.14f);
+                float wHead = Mathf.SmoothStep(0f, 1f, (v.y - 1.25f) / 0.12f);
+                float wLegs = Mathf.SmoothStep(0f, 1f, (0.82f - v.y) / 0.12f);
                 float wTorsoRegion = Mathf.Clamp01(1f - wHead - wLegs);
 
-                float wLeftArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (-v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.72f) / 0.12f);
-                float wRightArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.72f) / 0.12f);
+                float wLeftArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (-v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.65f) / 0.12f);
+                float wRightArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.65f) / 0.12f);
                 float wTorso = Mathf.Max(0f, wTorsoRegion - wLeftArm - wRightArm);
 
                 float legRightRatio = Mathf.SmoothStep(0f, 1f, (v.x + 0.03f) / 0.06f);
@@ -503,8 +499,9 @@ namespace AstroCore.EditorTools
             }
 
             m.vertices = verts;
-            m.uv = uvs;
-            m.normals = finalNormals;
+            m.normals = normals;
+            m.colors = colors;
+            m.uv2 = uv2;
             m.triangles = tris;
             m.boneWeights = weights;
             m.bindposes = bindposes;
