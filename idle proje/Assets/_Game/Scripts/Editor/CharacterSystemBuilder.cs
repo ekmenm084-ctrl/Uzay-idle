@@ -265,7 +265,7 @@ namespace AstroCore.EditorTools
             var rawSlot = new GameObject("Live3DViewportSlot");
             rawSlot.transform.SetParent(showcaseCard.transform, false);
             var slotRt = rawSlot.AddComponent<RectTransform>();
-            slotRt.anchorMin = new Vector2(0.04f, 0.22f);
+            slotRt.anchorMin = new Vector2(0.04f, 0.24f);
             slotRt.anchorMax = new Vector2(0.96f, 0.98f);
             slotRt.offsetMin = Vector2.zero;
             slotRt.offsetMax = Vector2.zero;

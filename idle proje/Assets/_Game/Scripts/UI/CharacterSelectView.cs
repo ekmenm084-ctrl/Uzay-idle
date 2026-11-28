@@ -215,6 +215,7 @@ namespace AstroCore.UI
 
             if (currentPreviewInstance != null)
             {
+                currentPreviewInstance.SetActive(false);
                 Destroy(currentPreviewInstance);
                 currentPreviewInstance = null;
             }
