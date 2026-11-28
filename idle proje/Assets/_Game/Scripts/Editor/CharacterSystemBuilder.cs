@@ -17,6 +17,7 @@ namespace AstroCore.EditorTools
     public static class CharacterSystemBuilder
     {
         private const string ModelsFolder = "Assets/_Game/Art/Characters/Models";
+        private const string MeshesFolder = "Assets/_Game/Art/Characters/Meshes";
         private const string MatsFolder = "Assets/_Game/Art/Characters/Materials";
         private const string PrefabsFolder = "Assets/_Game/Prefabs/Characters";
         private const string DataFolder = "Assets/_Game/Data/Characters";
@@ -34,6 +35,7 @@ namespace AstroCore.EditorTools
         public static List<CharacterDefinitionSO> BuildAssetsAndPrefabs(Dictionary<string, Sprite> uiSprites)
         {
             EnsureFolder("Assets/_Game/Art/Characters");
+            EnsureFolder(MeshesFolder);
             EnsureFolder(MatsFolder);
             EnsureFolder("Assets/_Game/Prefabs");
             EnsureFolder(PrefabsFolder);
@@ -68,13 +70,13 @@ namespace AstroCore.EditorTools
                 if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.16f);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.02f);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.08f);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.0f);
                 if (mat.HasProperty("_EmissionColor"))
                 {
                     mat.EnableKeyword("_EMISSION");
                     mat.SetTexture("_EmissionMap", tex);
-                    mat.SetColor("_EmissionColor", new Color(0.28f, 0.28f, 0.30f, 1f));
+                    mat.SetColor("_EmissionColor", new Color(0.30f, 0.30f, 0.32f, 1f));
                 }
                 EditorUtility.SetDirty(mat);
 
@@ -383,7 +385,7 @@ namespace AstroCore.EditorTools
             var root = new GameObject($"Char3D_{charId}");
             var rig = root.AddComponent<CharacterRigController>();
 
-            // Anatomik 3D eklem hiyerarşisi (Yürüme ve koşma animasyonları için hazır!)
+            // Anatomik 3D iskelet kemikleri (Tek parça SkinnedMeshRenderer ile kesintisiz yürüme/koşma animasyonlarına hazır!)
             Transform hips = CreateJoint("Hips", root.transform, new Vector3(0f, 0.85f, 0f));
             Transform torso = CreateJoint("Torso", hips, Vector3.zero);
             Transform head = CreateJoint("Head", torso, new Vector3(0f, 0.48f, 0f));
@@ -392,41 +394,29 @@ namespace AstroCore.EditorTools
             Transform leftLeg = CreateJoint("LeftLeg", hips, new Vector3(-0.11f, 0f, 0f));
             Transform rightLeg = CreateJoint("RightLeg", hips, new Vector3(0.11f, 0f, 0f));
 
-            var pivotMap = new Dictionary<string, Transform>
-            {
-                ["Head"] = head,
-                ["Torso"] = torso,
-                ["LeftArm"] = leftArm,
-                ["RightArm"] = rightArm,
-                ["LeftLeg"] = leftLeg,
-                ["RightLeg"] = rightLeg
-            };
+            Transform[] bones = { hips, torso, head, leftArm, rightArm, leftLeg, rightLeg };
 
             if (importedObj != null)
             {
-                MeshFilter[] filters = importedObj.GetComponentsInChildren<MeshFilter>(true);
-                foreach (MeshFilter mf in filters)
+                MeshFilter mf = importedObj.GetComponentInChildren<MeshFilter>(true);
+                if (mf != null && mf.sharedMesh != null)
                 {
-                    if (mf == null || mf.sharedMesh == null) continue;
-                    string partName = mf.gameObject.name;
-                    if (!pivotMap.TryGetValue(partName, out Transform targetPivot))
-                    {
-                        targetPivot = torso;
-                    }
+                    var meshGo = new GameObject("Body_SkinnedMesh");
+                    meshGo.transform.SetParent(root.transform, false);
+                    meshGo.transform.localPosition = Vector3.zero;
+                    meshGo.transform.localRotation = Quaternion.identity;
 
-                    var meshGo = new GameObject($"{partName}_Mesh");
-                    meshGo.transform.SetParent(targetPivot, false);
-                    // Mesh köşe koordinatları root uzayında [0..1.85m] üretildiği için eklem pivotuna göre ters ofset verilir:
-                    // böylece eklem açısı 0 iken parçalar %100 pikseli pikseline kenetlenir, döndürüldüğünde gerçek eklemden bükülür!
-                    meshGo.transform.position = Vector3.zero;
-                    meshGo.transform.rotation = Quaternion.identity;
+                    string skinnedAssetPath = $"{MeshesFolder}/SkinnedMesh_{charId}.asset";
+                    Mesh skinnedMesh = BuildSeamlessSkinnedMeshAsset(mf.sharedMesh, bones, meshGo.transform, skinnedAssetPath);
 
-                    var newMf = meshGo.AddComponent<MeshFilter>();
-                    newMf.sharedMesh = mf.sharedMesh;
-                    var newMr = meshGo.AddComponent<MeshRenderer>();
-                    newMr.sharedMaterial = mat;
-                    newMr.shadowCastingMode = ShadowCastingMode.On;
-                    newMr.receiveShadows = true;
+                    var smr = meshGo.AddComponent<SkinnedMeshRenderer>();
+                    smr.sharedMesh = skinnedMesh;
+                    smr.bones = bones;
+                    smr.rootBone = hips;
+                    smr.sharedMaterial = mat;
+                    smr.shadowCastingMode = ShadowCastingMode.On;
+                    smr.receiveShadows = true;
+                    smr.updateWhenOffscreen = true;
                 }
             }
 
@@ -435,6 +425,131 @@ namespace AstroCore.EditorTools
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return savedPrefab;
+        }
+
+        private static Mesh BuildSeamlessSkinnedMeshAsset(Mesh src, Transform[] bones, Transform meshTransform, string assetPath)
+        {
+            Mesh m = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            bool isNew = m == null;
+            if (isNew)
+            {
+                m = new Mesh { name = $"Skinned_{src.name}" };
+            }
+            else
+            {
+                m.Clear();
+            }
+
+            Vector3[] verts = src.vertices;
+            Vector2[] uvs = src.uv;
+            int[] tris = src.triangles;
+
+            // Konum bazlı kaynaklanmış (position-welded) pürüzsüz normaller: UV birleşim çizgilerinde %100 sıfır kırılma garantisi!
+            var weldedNormals = new Dictionary<Vector3Int, Vector3>(verts.Length);
+            var keys = new Vector3Int[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 v = verts[i];
+                keys[i] = new Vector3Int(
+                    Mathf.RoundToInt(v.x * 10000f),
+                    Mathf.RoundToInt(v.y * 10000f),
+                    Mathf.RoundToInt(v.z * 10000f));
+                if (!weldedNormals.ContainsKey(keys[i]))
+                {
+                    weldedNormals[keys[i]] = Vector3.zero;
+                }
+            }
+
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
+                Vector3 fn = Vector3.Cross(verts[i1] - verts[i0], verts[i2] - verts[i0]);
+                weldedNormals[keys[i0]] += fn;
+                weldedNormals[keys[i1]] += fn;
+                weldedNormals[keys[i2]] += fn;
+            }
+
+            var finalNormals = new Vector3[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 wn = weldedNormals[keys[i]];
+                finalNormals[i] = wn.sqrMagnitude > 1e-12f ? wn.normalized : Vector3.back;
+            }
+
+            // Yumuşak geçişli kemik ağırlıkları (0:Hips, 1:Torso, 2:Head, 3:LeftArm, 4:RightArm, 5:LeftLeg, 6:RightLeg)
+            var weights = new BoneWeight[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 v = verts[i];
+                float wHead = Mathf.SmoothStep(0f, 1f, (v.y - 1.26f) / 0.14f);
+                float wLegs = Mathf.SmoothStep(0f, 1f, (0.88f - v.y) / 0.14f);
+                float wTorsoRegion = Mathf.Clamp01(1f - wHead - wLegs);
+
+                float wLeftArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (-v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.72f) / 0.12f);
+                float wRightArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.72f) / 0.12f);
+                float wTorso = Mathf.Max(0f, wTorsoRegion - wLeftArm - wRightArm);
+
+                float legRightRatio = Mathf.SmoothStep(0f, 1f, (v.x + 0.03f) / 0.06f);
+                float wLeftLeg = wLegs * (1f - legRightRatio);
+                float wRightLeg = wLegs * legRightRatio;
+
+                AssignTopTwoBoneWeights(ref weights[i], wTorso, wHead, wLeftArm, wRightArm, wLeftLeg, wRightLeg);
+            }
+
+            var bindposes = new Matrix4x4[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                bindposes[b] = bones[b].worldToLocalMatrix * meshTransform.localToWorldMatrix;
+            }
+
+            m.vertices = verts;
+            m.uv = uvs;
+            m.normals = finalNormals;
+            m.triangles = tris;
+            m.boneWeights = weights;
+            m.bindposes = bindposes;
+            m.RecalculateBounds();
+
+            if (isNew)
+            {
+                AssetDatabase.CreateAsset(m, assetPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(m);
+            }
+            return m;
+        }
+
+        private static void AssignTopTwoBoneWeights(ref BoneWeight bw, float wTorso, float wHead, float wLArm, float wRArm, float wLLeg, float wRLeg)
+        {
+            // Bone indices: 1=Torso, 2=Head, 3=LeftArm, 4=RightArm, 5=LeftLeg, 6=RightLeg
+            float[] vals = { 0f, wTorso, wHead, wLArm, wRArm, wLLeg, wRLeg };
+            int best1 = 1, best2 = 0;
+            for (int i = 1; i < vals.Length; i++)
+            {
+                if (vals[i] > vals[best1]) best1 = i;
+            }
+            for (int i = 1; i < vals.Length; i++)
+            {
+                if (i != best1 && vals[i] > vals[best2]) best2 = i;
+            }
+            float v1 = vals[best1];
+            float v2 = best2 > 0 ? vals[best2] : 0f;
+            float sum = v1 + v2;
+            if (sum < 1e-5f)
+            {
+                bw.boneIndex0 = 1;
+                bw.weight0 = 1f;
+                return;
+            }
+            bw.boneIndex0 = best1;
+            bw.weight0 = v1 / sum;
+            if (v2 > 1e-4f)
+            {
+                bw.boneIndex1 = best2;
+                bw.weight1 = v2 / sum;
+            }
         }
 
         private static Transform CreateJoint(string name, Transform parent, Vector3 localPos)
@@ -482,6 +597,7 @@ namespace AstroCore.EditorTools
 
         private static void ConfigureTextureImport(string path)
         {
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             var imp = AssetImporter.GetAtPath(path) as TextureImporter;
             if (imp == null) return;
             if (imp.textureType != TextureImporterType.Default || imp.mipmapEnabled || imp.textureCompression != TextureImporterCompression.Uncompressed)
