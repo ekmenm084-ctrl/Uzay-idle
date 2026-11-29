@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using AstroCore.CameraInput;
 using AstroCore.Characters;
 using AstroCore.Data;
 using AstroCore.Drones;
@@ -121,6 +122,10 @@ namespace AstroCore.EditorTools
             spawnGo.transform.SetParent(spawnParent, false);
             spawnGo.transform.localPosition = new Vector3(-2.35f, 0.02f, -1.65f);
             spawnGo.transform.localRotation = Quaternion.Euler(0f, -20f, 0f);
+
+            var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
+            locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());
+            EditorUtility.SetDirty(locomotion);
 
             var charMgr = coreRoot.GetComponentInChildren<CharacterManager>(true);
             if (charMgr == null)
@@ -371,16 +376,42 @@ namespace AstroCore.EditorTools
             var root = new GameObject($"Char3D_{charId}");
             var rig = root.AddComponent<CharacterRigController>();
 
-            // Anatomik 3D iskelet kemikleri (Tek parça SkinnedMeshRenderer ile kesintisiz yürüme/koşma animasyonlarına hazır!)
-            Transform hips = CreateJoint("Hips", root.transform, new Vector3(0f, 0.85f, 0f));
-            Transform torso = CreateJoint("Torso", hips, Vector3.zero);
-            Transform head = CreateJoint("Head", torso, new Vector3(0f, 0.48f, 0f));
-            Transform leftArm = CreateJoint("LeftArm", torso, new Vector3(-0.22f, 0.42f, 0f));
-            Transform rightArm = CreateJoint("RightArm", torso, new Vector3(0.22f, 0.42f, 0f));
-            Transform leftLeg = CreateJoint("LeftLeg", hips, new Vector3(-0.11f, 0f, 0f));
-            Transform rightLeg = CreateJoint("RightLeg", hips, new Vector3(0.11f, 0f, 0f));
+            GetCharacterJointWorldCoords(
+                charId,
+                out float legX,
+                out Vector3 rShW, out Vector3 rElW, out Vector3 rWrW,
+                out Vector3 lShW, out Vector3 lElW, out Vector3 lWrW);
 
-            Transform[] bones = { hips, torso, head, leftArm, rightArm, leftLeg, rightLeg };
+            // 16 eklemli tam insan iskeleti (Humanoid Skeleton: 0..15 kemik dizini mesh_core.py ile birebir eşleşir!)
+            Transform hips   = CreateJointWorld("Hips", root.transform, new Vector3(0f, 0.820f, 0.006f));
+            Transform spine  = CreateJointWorld("Spine", hips,          new Vector3(0f, 0.940f, 0.006f));
+            Transform chest  = CreateJointWorld("Chest", spine,         new Vector3(0f, 1.100f, 0.006f));
+            Transform head   = CreateJointWorld("Head", chest,          new Vector3(0f, 1.350f, 0.005f));
+
+            Transform rUpArm = CreateJointWorld("RightUpperArm", chest,  rShW);
+            Transform rFore  = CreateJointWorld("RightForearm",  rUpArm, rElW);
+            Transform rHand  = CreateJointWorld("RightHand",     rFore,  rWrW);
+
+            Transform lUpArm = CreateJointWorld("LeftUpperArm",  chest,  lShW);
+            Transform lFore  = CreateJointWorld("LeftForearm",   lUpArm, lElW);
+            Transform lHand  = CreateJointWorld("LeftHand",      lFore,  lWrW);
+
+            Transform rThigh = CreateJointWorld("RightThigh", hips,   new Vector3(-legX, 0.790f, 0.006f));
+            Transform rShin  = CreateJointWorld("RightShin",  rThigh, new Vector3(-legX, 0.480f, 0.005f));
+            Transform rFoot  = CreateJointWorld("RightFoot",  rShin,  new Vector3(-legX, 0.130f, 0.005f));
+
+            Transform lThigh = CreateJointWorld("LeftThigh",  hips,   new Vector3( legX, 0.790f, 0.006f));
+            Transform lShin  = CreateJointWorld("LeftShin",   lThigh, new Vector3( legX, 0.480f, 0.005f));
+            Transform lFoot  = CreateJointWorld("LeftFoot",   lShin,  new Vector3( legX, 0.130f, 0.005f));
+
+            Transform[] bones =
+            {
+                hips, spine, chest, head,
+                rUpArm, rFore, rHand,
+                lUpArm, lFore, lHand,
+                rThigh, rShin, rFoot,
+                lThigh, lShin, lFoot
+            };
 
             if (File.Exists(meshBinPath))
             {
@@ -402,11 +433,71 @@ namespace AstroCore.EditorTools
                 smr.updateWhenOffscreen = true;
             }
 
-            rig.BindJoints(hips, torso, head, leftArm, rightArm, leftLeg, rightLeg);
+            bool twoHandedCarry = charId == "Miner";
+            bool heldLeft = charId == "Commander" || charId == "Scout" || charId == "Scientist" || charId == "Operator" || charId == "Mechanic";
+            bool heldRight = charId == "Scientist" || charId == "Mechanic";
+
+            rig.BindHumanoidJoints(
+                hips, spine, chest, head,
+                rUpArm, rFore, rHand,
+                lUpArm, lFore, lHand,
+                rThigh, rShin, rFoot,
+                lThigh, lShin, lFoot,
+                twoHandedCarry, heldLeft, heldRight);
 
             GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return savedPrefab;
+        }
+
+        private static void GetCharacterJointWorldCoords(
+            string charId,
+            out float legX,
+            out Vector3 rSh, out Vector3 rEl, out Vector3 rWr,
+            out Vector3 lSh, out Vector3 lEl, out Vector3 lWr)
+        {
+            switch (charId)
+            {
+                case "Miner":
+                    legX = 0.148f;
+                    rSh = new Vector3(-0.265f, 1.205f,  0.010f); rEl = new Vector3(-0.345f, 0.995f, -0.045f); rWr = new Vector3(-0.235f, 0.835f, -0.185f);
+                    lSh = new Vector3( 0.265f, 1.205f,  0.010f); lEl = new Vector3( 0.335f, 1.005f, -0.055f); lWr = new Vector3( 0.165f, 0.855f, -0.235f);
+                    break;
+                case "Commander":
+                    legX = 0.118f;
+                    rSh = new Vector3(-0.225f, 1.185f,  0.008f); rEl = new Vector3(-0.268f, 1.005f,  0.018f); rWr = new Vector3(-0.278f, 0.820f, -0.022f);
+                    lSh = new Vector3( 0.225f, 1.185f,  0.008f); lEl = new Vector3( 0.268f, 1.005f,  0.025f); lWr = new Vector3( 0.215f, 0.995f, -0.155f);
+                    break;
+                case "Scout":
+                    legX = 0.092f;
+                    rSh = new Vector3(-0.148f, 1.215f,  0.008f); rEl = new Vector3(-0.195f, 1.015f,  0.005f); rWr = new Vector3(-0.205f, 0.855f, -0.045f);
+                    lSh = new Vector3( 0.148f, 1.215f,  0.008f); lEl = new Vector3( 0.198f, 1.015f, -0.015f); lWr = new Vector3( 0.185f, 1.025f, -0.180f);
+                    break;
+                case "Scientist":
+                    legX = 0.102f;
+                    rSh = new Vector3(-0.148f, 1.215f,  0.012f); rEl = new Vector3(-0.205f, 0.995f,  0.005f); rWr = new Vector3(-0.132f, 0.960f, -0.175f);
+                    lSh = new Vector3( 0.148f, 1.215f,  0.012f); lEl = new Vector3( 0.205f, 0.995f,  0.005f); lWr = new Vector3( 0.145f, 0.955f, -0.172f);
+                    break;
+                case "Mechanic":
+                    legX = 0.105f;
+                    rSh = new Vector3(-0.152f, 1.215f,  0.008f); rEl = new Vector3(-0.245f, 1.075f, -0.025f); rWr = new Vector3(-0.285f, 1.215f, -0.135f);
+                    lSh = new Vector3( 0.152f, 1.215f,  0.008f); lEl = new Vector3( 0.235f, 1.045f,  0.012f); lWr = new Vector3( 0.238f, 0.835f, -0.025f);
+                    break;
+                default: // Operator
+                    legX = 0.095f;
+                    rSh = new Vector3(-0.145f, 1.225f,  0.006f); rEl = new Vector3(-0.205f, 1.025f,  0.005f); rWr = new Vector3(-0.195f, 0.855f, -0.045f);
+                    lSh = new Vector3( 0.145f, 1.225f,  0.006f); lEl = new Vector3( 0.205f, 1.025f,  0.005f); lWr = new Vector3( 0.125f, 0.995f, -0.175f);
+                    break;
+            }
+        }
+
+        private static Transform CreateJointWorld(string name, Transform parent, Vector3 worldPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.transform.localRotation = Quaternion.identity;
+            return go.transform;
         }
 
         private static Mesh BuildVolumetricSkinnedMeshFromBin(string charId, string binPath, Transform[] bones, Transform meshTransform, string assetPath)
@@ -429,6 +520,11 @@ namespace AstroCore.EditorTools
             Vector2[] uv2;
             int[] tris;
 
+            int[] explicitB0 = null;
+            int[] explicitB1 = null;
+            float[] explicitW0 = null;
+            float[] explicitW1 = null;
+
             using (var fs = File.OpenRead(binPath))
             using (var br = new BinaryReader(fs))
             {
@@ -450,7 +546,6 @@ namespace AstroCore.EditorTools
                 colors = new Color[vCount];
                 for (int i = 0; i < vCount; i++)
                 {
-                    // sRGB -> Linear conversion when project uses Linear color space so vertex colors match concept palette 1:1!
                     float r = br.ReadSingle();
                     float g = br.ReadSingle();
                     float b = br.ReadSingle();
@@ -470,26 +565,69 @@ namespace AstroCore.EditorTools
                 {
                     tris[i] = br.ReadInt32();
                 }
+
+                if (fs.Position + 4 <= fs.Length)
+                {
+                    uint magic = br.ReadUInt32();
+                    if (magic == 0x324E4F42u && fs.Position + vCount * 16 <= fs.Length) // 'BON2' 16-bone dual-weight table
+                    {
+                        explicitB0 = new int[vCount];
+                        explicitB1 = new int[vCount];
+                        explicitW0 = new float[vCount];
+                        explicitW1 = new float[vCount];
+                        for (int i = 0; i < vCount; i++) explicitB0[i] = Mathf.Clamp(br.ReadInt32(), 0, bones.Length - 1);
+                        for (int i = 0; i < vCount; i++) explicitB1[i] = Mathf.Clamp(br.ReadInt32(), 0, bones.Length - 1);
+                        for (int i = 0; i < vCount; i++) explicitW0[i] = br.ReadSingle();
+                        for (int i = 0; i < vCount; i++) explicitW1[i] = br.ReadSingle();
+                    }
+                    else if (magic == 0x424F4E45u && fs.Position + vCount * 4 <= fs.Length) // 'BONE' single-bone table
+                    {
+                        explicitB0 = new int[vCount];
+                        for (int i = 0; i < vCount; i++) explicitB0[i] = Mathf.Clamp(br.ReadInt32(), 0, bones.Length - 1);
+                    }
+                }
             }
 
-            // Yumuşak geçişli kemik ağırlıkları (0:Hips, 1:Torso, 2:Head, 3:LeftArm, 4:RightArm, 5:LeftLeg, 6:RightLeg)
             var weights = new BoneWeight[verts.Length];
-            for (int i = 0; i < verts.Length; i++)
+            if (explicitB0 != null && explicitW0 != null)
             {
-                Vector3 v = verts[i];
-                float wHead = Mathf.SmoothStep(0f, 1f, (v.y - 1.25f) / 0.12f);
-                float wLegs = Mathf.SmoothStep(0f, 1f, (0.82f - v.y) / 0.12f);
-                float wTorsoRegion = Mathf.Clamp01(1f - wHead - wLegs);
-
-                float wLeftArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (-v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.65f) / 0.12f);
-                float wRightArm = wTorsoRegion * Mathf.SmoothStep(0f, 1f, (v.x - 0.18f) / 0.10f) * Mathf.SmoothStep(0f, 1f, (v.y - 0.65f) / 0.12f);
-                float wTorso = Mathf.Max(0f, wTorsoRegion - wLeftArm - wRightArm);
-
-                float legRightRatio = Mathf.SmoothStep(0f, 1f, (v.x + 0.03f) / 0.06f);
-                float wLeftLeg = wLegs * (1f - legRightRatio);
-                float wRightLeg = wLegs * legRightRatio;
-
-                AssignTopTwoBoneWeights(ref weights[i], wTorso, wHead, wLeftArm, wRightArm, wLeftLeg, wRightLeg);
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    float w0 = Mathf.Max(0f, explicitW0[i]);
+                    float w1 = Mathf.Max(0f, explicitW1[i]);
+                    float sum = w0 + w1;
+                    if (sum < 1e-5f)
+                    {
+                        weights[i].boneIndex0 = explicitB0[i];
+                        weights[i].weight0 = 1f;
+                    }
+                    else
+                    {
+                        weights[i].boneIndex0 = explicitB0[i];
+                        weights[i].weight0 = w0 / sum;
+                        if (w1 > 1e-4f)
+                        {
+                            weights[i].boneIndex1 = explicitB1[i];
+                            weights[i].weight1 = w1 / sum;
+                        }
+                    }
+                }
+            }
+            else if (explicitB0 != null)
+            {
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    weights[i].boneIndex0 = explicitB0[i];
+                    weights[i].weight0 = 1f;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    weights[i].boneIndex0 = 2;
+                    weights[i].weight0 = 1f;
+                }
             }
 
             var bindposes = new Matrix4x4[bones.Length];
@@ -719,6 +857,169 @@ namespace AstroCore.EditorTools
             }
 
             return btn;
+        }
+
+        /// <summary>
+        /// GameplayHUDPanel sol-alt güvenli alanına 360° Bilim-Kurgu Hareket Kontrol Butonu (Analog Joystick) + Koşu Modu butonu kurar.
+        /// </summary>
+        public static MovementJoystickControl BuildOrUpdateMovementControlUI(Transform hudPanelTransform)
+        {
+            if (hudPanelTransform == null) return null;
+
+            Transform existing = hudPanelTransform.Find("MovementControlWidget");
+            if (existing != null)
+            {
+                Object.DestroyImmediate(existing.gameObject);
+            }
+
+            Sprite ringSp = LoadOrImportUiSprite("Assets/_Game/Art/UI/UI_Joystick_Ring.png");
+            Sprite knobSp = LoadOrImportUiSprite("Assets/_Game/Art/UI/UI_Joystick_Knob.png");
+
+            var widgetRoot = new GameObject("MovementControlWidget");
+            widgetRoot.transform.SetParent(hudPanelTransform, false);
+            var wRt = widgetRoot.AddComponent<RectTransform>();
+            wRt.anchorMin = new Vector2(0f, 0f);
+            wRt.anchorMax = new Vector2(0f, 0f);
+            wRt.pivot = new Vector2(0f, 0f);
+            // Alt yükseltme barının (y=20..170) hemen üstünde, sağdaki "Sonraki Gezegene Uç" (y=195) ile simetrik güvenli alanda durur
+            wRt.anchoredPosition = new Vector2(36f, 190f);
+            wRt.sizeDelta = new Vector2(220f, 284f);
+
+            // 1. Dairesel 360° Hareket Kontrol Pad'i (212x212)
+            var padGo = new GameObject("MovementPadButton");
+            padGo.transform.SetParent(widgetRoot.transform, false);
+            var padRt = padGo.AddComponent<RectTransform>();
+            padRt.anchorMin = new Vector2(0.5f, 0f);
+            padRt.anchorMax = new Vector2(0.5f, 0f);
+            padRt.pivot = new Vector2(0.5f, 0f);
+            padRt.anchoredPosition = Vector2.zero;
+            padRt.sizeDelta = new Vector2(212f, 212f);
+
+            var ringImg = padGo.AddComponent<UnityEngine.UI.Image>();
+            ringImg.sprite = ringSp;
+            ringImg.color = new Color(0.26f, 0.86f, 1.00f, 0.88f);
+            ringImg.raycastTarget = true;
+
+            var joystick = padGo.AddComponent<MovementJoystickControl>();
+
+            // Yön İndikatörleri (LiberationSans SDF içinde %100 desteklenen keskin şevronlar)
+            TMP_Text upTxt = CreatePadArrow("ArrowUp", padGo.transform, new Vector2(0f, 76f), "▲", 90f);
+            TMP_Text downTxt = CreatePadArrow("ArrowDown", padGo.transform, new Vector2(0f, -76f), "▼", -90f);
+            TMP_Text leftTxt = CreatePadArrow("ArrowLeft", padGo.transform, new Vector2(-76f, 0f), "<", 0f);
+            TMP_Text rightTxt = CreatePadArrow("ArrowRight", padGo.transform, new Vector2(76f, 0f), ">", 0f);
+
+            // Merkez Sürüklenebilir Parlak Kontrol Topuzu ("HAREKET")
+            var knobGo = new GameObject("ThumbKnob");
+            knobGo.transform.SetParent(padGo.transform, false);
+            var knobRt = knobGo.AddComponent<RectTransform>();
+            knobRt.anchorMin = new Vector2(0.5f, 0.5f);
+            knobRt.anchorMax = new Vector2(0.5f, 0.5f);
+            knobRt.pivot = new Vector2(0.5f, 0.5f);
+            knobRt.anchoredPosition = Vector2.zero;
+            knobRt.sizeDelta = new Vector2(92f, 92f);
+
+            var knobImg = knobGo.AddComponent<UnityEngine.UI.Image>();
+            knobImg.sprite = knobSp;
+            knobImg.color = new Color(0.14f, 0.58f, 0.88f, 0.94f);
+            knobImg.raycastTarget = false;
+
+            var knobLblGo = new GameObject("KnobLabel");
+            knobLblGo.transform.SetParent(knobGo.transform, false);
+            var klRt = knobLblGo.AddComponent<RectTransform>();
+            klRt.anchorMin = Vector2.zero;
+            klRt.anchorMax = Vector2.one;
+            klRt.offsetMin = Vector2.zero;
+            klRt.offsetMax = Vector2.zero;
+            var knobTmp = knobLblGo.AddComponent<TextMeshProUGUI>();
+            knobTmp.text = "HAREKET";
+            knobTmp.fontSize = 15f;
+            knobTmp.fontStyle = FontStyles.Bold;
+            knobTmp.color = Color.white;
+            knobTmp.alignment = TextAlignmentOptions.Midline;
+            knobTmp.raycastTarget = false;
+            var knobShadow = knobLblGo.AddComponent<UnityEngine.UI.Shadow>();
+            knobShadow.effectColor = new Color(0.02f, 0.06f, 0.14f, 0.92f);
+            knobShadow.effectDistance = new Vector2(1.5f, -1.5f);
+
+            // 2. Üst Hızlı Koşu / Yürüyüş Modu Butonu ("MOD: KOŞU")
+            var sprintGo = new GameObject("SprintToggleButton");
+            sprintGo.transform.SetParent(widgetRoot.transform, false);
+            var spRt = sprintGo.AddComponent<RectTransform>();
+            spRt.anchorMin = new Vector2(0.5f, 1f);
+            spRt.anchorMax = new Vector2(0.5f, 1f);
+            spRt.pivot = new Vector2(0.5f, 1f);
+            spRt.anchoredPosition = new Vector2(0f, -4f);
+            spRt.sizeDelta = new Vector2(204f, 52f);
+
+            var sprintBg = sprintGo.AddComponent<UnityEngine.UI.Image>();
+            sprintBg.color = new Color(0.14f, 0.72f, 0.48f, 0.95f);
+            sprintBg.raycastTarget = true;
+
+            var sprintOutline = sprintGo.AddComponent<UnityEngine.UI.Outline>();
+            sprintOutline.effectColor = new Color(0.32f, 0.94f, 1.00f, 0.90f);
+            sprintOutline.effectDistance = new Vector2(2f, -2f);
+
+            var sprintBtn = sprintGo.AddComponent<UnityEngine.UI.Button>();
+            sprintBtn.targetGraphic = sprintBg;
+
+            var spLblGo = new GameObject("SprintLabel");
+            spLblGo.transform.SetParent(sprintGo.transform, false);
+            var slRt = spLblGo.AddComponent<RectTransform>();
+            slRt.anchorMin = Vector2.zero;
+            slRt.anchorMax = Vector2.one;
+            slRt.offsetMin = new Vector2(8f, 4f);
+            slRt.offsetMax = new Vector2(-8f, -4f);
+            var sprintTmp = spLblGo.AddComponent<TextMeshProUGUI>();
+            sprintTmp.text = "MOD: KOŞU";
+            sprintTmp.fontSize = 20f;
+            sprintTmp.fontStyle = FontStyles.Bold;
+            sprintTmp.color = Color.white;
+            sprintTmp.alignment = TextAlignmentOptions.Midline;
+            sprintTmp.raycastTarget = false;
+
+            joystick.WireReferences(
+                padRt, knobRt, ringImg, knobImg,
+                upTxt, downTxt, leftTxt, rightTxt,
+                sprintBtn, sprintBg, sprintTmp, 60f);
+
+            EditorUtility.SetDirty(widgetRoot);
+            return joystick;
+        }
+
+        private static TMP_Text CreatePadArrow(string name, Transform parent, Vector2 anchoredPos, string symbol, float zRotDeg)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = new Vector2(36f, 36f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, zRotDeg);
+
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = zRotDeg != 0f ? ">" : symbol;
+            tmp.fontSize = 26f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color(0.55f, 0.82f, 0.96f, 0.55f);
+            tmp.alignment = TextAlignmentOptions.Midline;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static Sprite LoadOrImportUiSprite(string assetPath)
+        {
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            var imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (imp != null && (imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled))
+            {
+                imp.textureType = TextureImporterType.Sprite;
+                imp.spriteImportMode = SpriteImportMode.Single;
+                imp.mipmapEnabled = false;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
         }
     }
 }

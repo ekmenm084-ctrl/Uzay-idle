@@ -73,16 +73,16 @@ Shader "AstroCore/StylizedCharacter3D"
             half3 EvalStylizedLight(half3 albedo, half smoothness, half metallic, float3 N, float3 V, float3 L, half3 lightColor, half atten)
             {
                 half ndotl = saturate(dot(N, L));
-                // Soft wrap diffuse for Pixar / vinyl-toy studio look
-                half wrapDiff = saturate(( dot(N, L) + 0.22h ) / 1.22h);
-                half3 diffColor = albedo * (1.0h - metallic * 0.65h);
+                // Soft wrap diffuse for studio polymer & skin while keeping metals crisp
+                half wrapDiff = saturate((dot(N, L) + 0.18h) / 1.18h);
+                half3 diffColor = albedo * (1.0h - metallic * 0.82h);
 
                 float3 H = SafeNormalize(L + V);
                 half ndoth = saturate(dot(N, H));
-                half specPow = exp2(3.0h + smoothness * 7.5h);
-                half specNorm = (specPow + 2.0h) * 0.035h * smoothness;
-                half3 specTint = lerp(half3(1.0h, 1.0h, 1.0h), albedo, metallic);
-                half3 spec = specTint * (pow(ndoth, specPow) * specNorm * ndotl);
+                half specPow = exp2(2.8h + smoothness * 7.6h);
+                half specNorm = (specPow + 2.0h) * 0.042h * (0.15h + 0.85h * smoothness);
+                half3 f0 = lerp(half3(0.04h, 0.04h, 0.04h), albedo, metallic);
+                half3 spec = f0 * (pow(ndoth, specPow) * specNorm * ndotl);
 
                 return (diffColor * wrapDiff + spec) * lightColor * atten;
             }
@@ -97,10 +97,13 @@ Shader "AstroCore/StylizedCharacter3D"
                 half emission = max(0.0h, IN.matProps.x);
                 half metallic = saturate(IN.matProps.y);
 
-                // Warm top / cool bottom studio hemisphere ambient
+                half3 diffAlbedo = albedo * (1.0h - metallic * 0.82h);
+                half3 f0 = lerp(half3(0.04h, 0.04h, 0.04h), albedo, metallic);
+
+                // Studio hemisphere ambient
                 half skyT = N.y * 0.5h + 0.5h;
-                half3 hemiAmbient = lerp(half3(0.68h, 0.74h, 0.88h), half3(1.02h, 1.00h, 0.98h), skyT) * _AmbientFloor;
-                half3 totalLight = albedo * hemiAmbient;
+                half3 hemiAmbient = lerp(half3(0.55h, 0.62h, 0.76h), half3(1.02h, 1.00h, 0.98h), skyT) * _AmbientFloor;
+                half3 totalLight = diffAlbedo * hemiAmbient;
 
                 // Main directional light
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
@@ -117,9 +120,20 @@ Shader "AstroCore/StylizedCharacter3D"
                 }
                 #endif
 
-                // Gentle studio rim highlight
-                half fresnel = pow(1.0h - saturate(dot(N, V)), 3.2h);
-                totalLight += albedo * (fresnel * _RimStrength * (0.4h + 0.6h * skyT));
+                // Analytic 3-point studio softbox environment reflection for glossy visors, silver armor & steel drills
+                float3 R = reflect(-V, N);
+                half ndotv = saturate(dot(N, V));
+                half3 fresnelSchlick = f0 + (max(half3(smoothness, smoothness, smoothness), f0) - f0) * pow(1.0h - ndotv, 4.0h);
+                float3 softboxDir = normalize(float3(0.26, 0.52, -0.81));
+                half softboxHit = pow(saturate(dot(R, softboxDir)), 4.0h + 26.0h * smoothness);
+                half envSky = saturate(R.y * 0.5h + 0.5h);
+                half3 studioEnv = lerp(half3(0.14h, 0.17h, 0.24h), half3(0.56h, 0.62h, 0.72h), envSky)
+                                + half3(1.35h, 1.33h, 1.30h) * softboxHit;
+                totalLight += fresnelSchlick * studioEnv * (0.18h + 0.82h * smoothness * smoothness);
+
+                // Subtle studio contour rim highlight
+                half rimFresnel = pow(1.0h - ndotv, 3.4h);
+                totalLight += albedo * (rimFresnel * _RimStrength * (0.4h + 0.6h * skyT));
 
                 // Emissive glow (visors, headlamps, cyan holopad, golden crystal, lantern)
                 totalLight += IN.color.rgb * emission;

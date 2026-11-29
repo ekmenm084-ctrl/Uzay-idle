@@ -586,6 +586,7 @@ namespace AstroCore.EditorTools
             var droneBtn = CreateButton("UpgradeDroneBtn", bottomBar.transform, "Yeni Drone (Lv.1)\n120 Kredi", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(390f, 118f), new Color(0.85f, 0.45f, 0.15f, 1f), out TMP_Text droneLbl);
 
             view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, menuBtn, mapBtn, shopBtn, setBtn, launchBtn, speedBtn, speedLbl, cargoBtn, cargoLbl, droneBtn, droneLbl);
+            CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
         }
 
         private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
