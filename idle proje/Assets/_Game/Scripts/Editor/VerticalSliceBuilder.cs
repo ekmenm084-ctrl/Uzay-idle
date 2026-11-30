@@ -484,14 +484,11 @@ namespace AstroCore.EditorTools
             // ORTA ALT: Parlak Neon Yeşil 3D PLAY Butonu
             var playBtn = CreateExactMainMenuButton("PlayButton", artRoot.transform, 742f, 878f, 1178f, 1024f, GetSprite(sprites, "MainMenu_Btn_Play_Exact"), includeBottomLabelHitbox: false);
 
-            // SAĞ ORTA: DAILY REWARD (Altın Külçeleri İkonlu Kart)
-            var quickDailyBtn = CreateExactMainMenuButton("QuickDailyGoldCard", artRoot.transform, 1692f, 666f, 1852f, 804f, GetSprite(sprites, "MainMenu_Btn_QuickDaily_Exact"), includeBottomLabelHitbox: true);
-
-            // SAĞ ALT 2 KART: DAILY REWARD | SETTINGS
+            // SAĞ ALT 2 KART: DAILY REWARD | SETTINGS (Tek ve temiz DAILY REWARD butonu!)
             var dailyBtn = CreateExactMainMenuButton("DailyRewardCard", artRoot.transform, 1506f, 868f, 1666f, 1028f, GetSprite(sprites, "MainMenu_Btn_DailyReward_Exact"), includeBottomLabelHitbox: true);
             var settingsBtn = CreateExactMainMenuButton("SettingsCard", artRoot.transform, 1692f, 868f, 1852f, 1028f, GetSprite(sprites, "MainMenu_Btn_Settings_Exact"), includeBottomLabelHitbox: true);
 
-            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, quickDailyBtn, settingsBtn, crTxt, shTxt, rightGoldTxt, charSelectBtn);
+            view.WireReferences(playBtn, mapBtn, null, hangarBtn, shopBtn, dailyBtn, null, settingsBtn, crTxt, shTxt, rightGoldTxt, charSelectBtn);
         }
 
         private static void SetNormalizedMenuBox1080(GameObject go, float x1, float y1, float x2, float y2)
