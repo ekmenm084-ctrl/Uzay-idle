@@ -309,14 +309,22 @@ namespace AstroCore.UI
 
         private static Component FindStationOnHit(Transform t)
         {
-            while (t != null)
+            Transform cur = t;
+            while (cur != null)
             {
-                if (t.TryGetComponent<ColonyBaseController>(out var cb)) return cb;
-                if (t.TryGetComponent<MiningStation>(out var m)) return m;
-                if (t.TryGetComponent<RefineryStation>(out var r)) return r;
-                if (t.TryGetComponent<LaunchpadStation>(out var l)) return l;
-                if (t.TryGetComponent<DroneHub>(out var h)) return h;
-                t = t.parent;
+                if (cur.name == "FrontEnergyAirlockPortal" || cur.name == "DoorEntryPadTrigger" || cur.name == "InteriorExitPadTrigger")
+                {
+                    return null; // Kapı ve giriş/çıkış platformu tıklamaları ColonyBaseController kapı geçişini tetikler
+                }
+                if (cur.TryGetComponent<ColonyBaseController>(out var cb))
+                {
+                    return cb.IsHeroInsideBase ? cb : null;
+                }
+                if (cur.TryGetComponent<MiningStation>(out var m)) return m;
+                if (cur.TryGetComponent<RefineryStation>(out var r)) return r;
+                if (cur.TryGetComponent<LaunchpadStation>(out var l)) return l;
+                if (cur.TryGetComponent<DroneHub>(out var h)) return h;
+                cur = cur.parent;
             }
             return null;
         }

@@ -593,6 +593,7 @@ namespace AstroCore.EditorTools
             view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildBuildingInteractionSheet(parent, sprites);
+            BuildBaseDoorPromptUI(parent, sprites);
         }
 
         private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
@@ -1538,6 +1539,55 @@ namespace AstroCore.EditorTools
                 primBtn, primLbl, secBtn, secLbl);
 
             cardGo.SetActive(false);
+        }
+
+        private static void BuildBaseDoorPromptUI(Transform hudParent, Dictionary<string, Sprite> sprites)
+        {
+            var ctrlGo = new GameObject("BaseDoorPromptController");
+            ctrlGo.transform.SetParent(hudParent, false);
+            var ctrlRt = ctrlGo.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = Vector2.zero;
+            ctrlRt.anchorMax = Vector2.one;
+            ctrlRt.offsetMin = Vector2.zero;
+            ctrlRt.offsetMax = Vector2.zero;
+
+            var promptUi = ctrlGo.AddComponent<BaseDoorPromptUI>();
+
+            Sprite enterSp = GetSprite(sprites, "Hud_Btn_ActionGreen");
+            Sprite exitSp = GetSprite(sprites, "Hud_Btn_ActionAmber");
+
+            var btnGo = new GameObject("BaseDoorActionButton");
+            btnGo.transform.SetParent(ctrlGo.transform, false);
+            var bRt = btnGo.AddComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(1f, 0f);
+            bRt.anchorMax = new Vector2(1f, 0f);
+            bRt.pivot = new Vector2(1f, 0f);
+            bRt.anchoredPosition = new Vector2(-36f, 44f);
+            bRt.sizeDelta = new Vector2(304f, 76f);
+
+            var bgImg = btnGo.AddComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = enterSp;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = true;
+
+            var btn = btnGo.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = bgImg;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.95f, 1f, 1f, 1f);
+            cb.pressedColor = new Color(0.80f, 0.88f, 0.94f, 1f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            TMP_Text lbl = CreateLabel(
+                "DoorActionLabel", btnGo.transform, ">> ÜSSE GİR  [E]",
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(-20f, -8f),
+                22, TextAlignmentOptions.Center);
+            lbl.fontStyle = FontStyles.Bold;
+
+            promptUi.WireReferences(btnGo, btn, bgImg, lbl, enterSp, exitSp);
+            btnGo.SetActive(false);
         }
 
         private static UnityEngine.UI.Button CreateModePill(string name, Transform parent, Vector2 topRightPos, string label, out UnityEngine.UI.Image bgImg, float width = 52f)

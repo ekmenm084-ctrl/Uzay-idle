@@ -270,7 +270,7 @@ namespace AstroCore.EditorTools
             // 4. MERKEZ 4'LÜ ŞEFFAF CAM CEVHER DEPOLAMA SİLOLARI (2x2 Cluster — Resim 3'ün Kalbi!)
             var siloClusterRoot = new GameObject("CentralGlassSilos");
             siloClusterRoot.transform.SetParent(interiorRoot.transform, false);
-            siloClusterRoot.transform.localPosition = new Vector3(-0.32f, 0.18f, 0.72f);
+            siloClusterRoot.transform.localPosition = new Vector3(-0.32f, 0.18f, 0.88f);
 
             MeshPart("SiloPadBase", meshes["BevelBox_Flat"], siloClusterRoot.transform, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(3.35f, 0.09f, 3.35f), m["SlateTrim"]);
             MeshPart("SiloPadRing", meshes["Torus_Outer"], siloClusterRoot.transform, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(1.02f, 0.6f, 1.02f), m["GlowCyan"]);
@@ -327,9 +327,29 @@ namespace AstroCore.EditorTools
             AddPointLight(interiorRoot.transform, "SiloCyanInteriorLight", new Vector3(-0.3f, 1.8f, 0.7f), new Color(0.25f, 0.92f, 1.0f), 2.8f, 7.5f);
             AddPointLight(interiorRoot.transform, "ConsoleHoloLight", new Vector3(1.8f, 1.3f, -1.1f), new Color(0.30f, 0.90f, 1.0f), 1.8f, 5.0f);
 
+            // İç mekan ön giriş holü doğma noktası ve ışıklı Çıkış Paspası
+            var insideFoyerSpot = new GameObject("DoorwayInsideSpawn");
+            insideFoyerSpot.transform.SetParent(interiorRoot.transform, false);
+            insideFoyerSpot.transform.localPosition = new Vector3(-0.15f, 0.18f, -1.25f);
+
+            var exitPadGo = new GameObject("InteriorExitPadTrigger");
+            exitPadGo.transform.SetParent(interiorRoot.transform, false);
+            exitPadGo.transform.localPosition = new Vector3(-0.20f, 0.185f, -2.05f);
+            MeshPart("ExitPadPlate", meshes["BevelBox_Flat"], exitPadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.10f, 0.04f, 0.56f), m["SlateNavy"]);
+            MeshPart("ExitPadGlow", meshes["BevelBox_Flat"], exitPadGo.transform, new Vector3(0f, 0.02f, 0f), Vector3.zero, new Vector3(1.86f, 0.03f, 0.14f), m["GlowOrange"]);
+            EnsureBoxCollider(exitPadGo, Vector3.zero, new Vector3(2.2f, 0.4f, 0.8f));
+
+            // Dış kapı önü parlak Camgöbeği Giriş Platformu (Her zaman görünür, tıklanabilir!)
+            var outsidePadGo = new GameObject("DoorEntryPadTrigger");
+            outsidePadGo.transform.SetParent(baseGo.transform, false);
+            outsidePadGo.transform.localPosition = new Vector3(-0.20f, 0.025f, -3.28f);
+            MeshPart("EntryPadBase", meshes["BevelBox_Flat"], outsidePadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.65f, 0.06f, 1.05f), m["SlateTrim"]);
+            MeshPart("EntryPadNeonRim", meshes["BevelBox_Flat"], outsidePadGo.transform, new Vector3(0f, 0.035f, 0f), Vector3.zero, new Vector3(2.38f, 0.03f, 0.78f), m["GlowCyan"]);
+            MeshPart("EntryPadCore", meshes["BevelBox_Flat"], outsidePadGo.transform, new Vector3(0f, 0.042f, 0f), Vector3.zero, new Vector3(2.14f, 0.03f, 0.56f), m["SlateNavy"]);
+            EnsureBoxCollider(outsidePadGo, new Vector3(0f, 0.25f, 0f), new Vector3(2.75f, 0.6f, 1.2f));
+
             // =========================================================================
             // B. DIŞ KABUK: KUBBELİ SOL KANAT + SAĞ KARGO KANADI + ÇATI DRONE PİSTİ + ÖN X-ŞİMŞEK KAPISI (RESİM 1 & 2!)
-            // (Oyuncu içeri girdiğinde izometrik kesit görünümü için tek grup halinde gizlenir -> Resim 3'te ön konsol %100 açık görünür!)
             // =========================================================================
             var exteriorShell = new GameObject("ExteriorCutawayShell");
             exteriorShell.transform.SetParent(baseGo.transform, false);
@@ -338,12 +358,12 @@ namespace AstroCore.EditorTools
 
             BuildFrontAirlockPortal(
                 exteriorShell.transform,
-                new Vector3(-0.20f, 0f, -2.18f),
+                new Vector3(-0.20f, 0f, -2.62f),
                 meshes,
                 m,
                 out Transform doorLeftWing,
                 out Transform doorRightWing,
-                out Transform doorwayCenter);
+                out _);
 
             // Çatı Drone İniş Noktası (ExteriorCutawayShell dışında tutulur ki oyuncu içerideyken de dronelar çatıya inmeye devam etsin!)
             var helipadDropAnchor = new GameObject("RooftopHelipadDropPoint");
@@ -385,7 +405,8 @@ namespace AstroCore.EditorTools
                 cutawayWallsOnly,
                 doorLeftWing,
                 doorRightWing,
-                doorwayCenter,
+                outsidePadGo.transform,
+                insideFoyerSpot.transform,
                 consoleStandSpot.transform,
                 siloClusterRoot.transform,
                 helipadDropAnchor.transform,
@@ -501,10 +522,14 @@ namespace AstroCore.EditorTools
             var portal = new GameObject("FrontEnergyAirlockPortal");
             portal.transform.SetParent(baseTransform, false);
             portal.transform.localPosition = localPos;
+            EnsureBoxCollider(portal, new Vector3(0f, 1.25f, 0f), new Vector3(3.4f, 2.5f, 1.1f));
 
             doorwayCenter = new GameObject("DoorwayCenterAnchor").transform;
             doorwayCenter.SetParent(portal.transform, false);
             doorwayCenter.localPosition = new Vector3(0f, 0.2f, 0f);
+
+            // Kapı arkasında koyu iç koridor derinliği (Beyaz kubbe duvarının kapıyı kapalı göstermesini engeller!)
+            MeshPart("VestibuleDarkTunnel", meshes["BevelBox_Flat"], portal.transform, new Vector3(0f, 1.12f, 0.34f), Vector3.zero, new Vector3(2.32f, 2.02f, 0.65f), m["SlateNavy"]);
 
             // Eşik rampası (yürüyerek takılmadan giriş!)
             MeshPart("ThresholdRamp", meshes["BevelBox_Flat"], portal.transform, new Vector3(0f, 0.08f, -0.32f), new Vector3(8f, 0f, 0f), new Vector3(2.85f, 0.14f, 0.85f), m["SlateTrim"]);

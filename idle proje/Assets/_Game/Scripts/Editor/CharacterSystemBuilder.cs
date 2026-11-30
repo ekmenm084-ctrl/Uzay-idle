@@ -121,8 +121,8 @@ namespace AstroCore.EditorTools
 
             var spawnGo = new GameObject("ColonyHeroSpawnPoint");
             spawnGo.transform.SetParent(spawnParent, false);
-            spawnGo.transform.position = new Vector3(1.18f, 0.02f, -2.38f);
-            spawnGo.transform.rotation = Quaternion.Euler(0f, -25f, 0f);
+            spawnGo.transform.position = new Vector3(0.45f, 0.02f, -2.25f);
+            spawnGo.transform.rotation = Quaternion.Euler(0f, 155f, 0f);
 
             var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
             locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());

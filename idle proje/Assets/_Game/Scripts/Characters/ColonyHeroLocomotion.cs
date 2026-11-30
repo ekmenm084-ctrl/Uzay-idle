@@ -24,21 +24,21 @@ namespace AstroCore.Characters
         // Dairesel engeller (x, z, yarıçap): Merkez 4'lü Cam Silo, Kavisli Konsol ve Dış İstasyonlar
         private static readonly Vector3[] BuildingObstacles =
         {
-            new Vector3(-0.32f,  2.12f, 1.58f), // İç Mekan Merkez 4'lü Cam Silo Kümesi
-            new Vector3( 1.85f,  0.00f, 0.65f), // İç Mekan Kavisli Hologram Konsol Masası
+            new Vector3(-0.32f,  2.28f, 1.40f), // İç Mekan Merkez 4'lü Cam Silo Kümesi
+            new Vector3( 1.85f,  0.00f, 0.62f), // İç Mekan Kavisli Hologram Konsol Masası
             new Vector3(-8.40f,  3.60f, 1.95f), // LaunchpadStation_Main
             new Vector3(-7.60f, -5.40f, 1.55f), // MiningStation_01_Copper
             new Vector3( 7.40f, -5.60f, 1.55f), // MiningStation_02_Iron
         };
 
-        // Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -1.32 .. +0.92) yürüyerek geçiş için AÇIKTIR!
+        // Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -1.60 .. +1.20) 2.8m genişliğinde TAM AÇIKTIR!
         private static readonly Vector4[] BaseWallSegments =
         {
             new Vector4(-3.85f,  5.02f,  3.85f,  5.02f), // Kuzey Arka Duvar
             new Vector4( 3.82f, -1.12f,  3.82f,  5.02f), // Doğu Yan Duvar
             new Vector4(-3.82f, -1.12f, -3.82f,  5.02f), // Batı Yan Duvar
-            new Vector4(-3.85f, -1.12f, -1.32f, -1.12f), // Güney Duvar Sol Kanat (Kapı Solu)
-            new Vector4( 0.92f, -1.12f,  3.85f, -1.12f), // Güney Duvar Sağ Kanat (Kapı Sağı)
+            new Vector4(-3.85f, -1.12f, -1.60f, -1.12f), // Güney Duvar Sol Kanat (Kapı Solu)
+            new Vector4( 1.20f, -1.12f,  3.85f, -1.12f), // Güney Duvar Sağ Kanat (Kapı Sağı)
         };
 
         private CharacterRigController cachedRig;

@@ -3,13 +3,17 @@ using AstroCore.CameraInput;
 using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Economy;
+using AstroCore.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace AstroCore.Buildings
 {
     /// <summary>
-    /// İçine girilebilen, 4 şeffaf cam siloda cevher depolayan, konveyör bantlı,
-    /// hologram konsollu ve çatısında otonom drone iniş pisti bulunan Ana Koloni Üssü kontrolcüsü.
+    /// İçine girilebilen, kapısıyla etkileşime girildiğinde veya kapıdan yüründüğünde
+    /// dış kabuğu kesit (cutaway) moduna açıp 4 şeffaf cam cevher silosunu, konveyör bantları
+    /// ve kavisli hologram konsolu gösteren Ana Koloni Üssü kontrolcüsü.
     /// </summary>
     public sealed class ColonyBaseController : MonoBehaviour
     {
@@ -20,7 +24,8 @@ namespace AstroCore.Buildings
         [SerializeField] private GameObject interiorCutawayWallsGroup;
         [SerializeField] private Transform doorLeftWing;
         [SerializeField] private Transform doorRightWing;
-        [SerializeField] private Transform doorwayAnchor;
+        [SerializeField] private Transform doorwayOutsidePad;
+        [SerializeField] private Transform doorwayInsideSpawn;
         [SerializeField] private Transform interiorConsoleAnchor;
         [SerializeField] private Transform siloClusterAnchor;
         [SerializeField] private Transform rooftopHelipadDropPoint;
@@ -33,10 +38,10 @@ namespace AstroCore.Buildings
         [SerializeField] private Transform[] outputConveyorItems = Array.Empty<Transform>();
 
         [Header("İç Mekan Sınırları (Üs Yerel Koordinatı)")]
-        [SerializeField] private Vector2 interiorMinXZ = new Vector2(-3.75f, -2.35f);
-        [SerializeField] private Vector2 interiorMaxXZ = new Vector2( 3.75f,  3.55f);
-        [SerializeField] private float exteriorCameraOrthoSize = 10.8f;
-        [SerializeField] private float interiorCameraOrthoSize = 6.9f;
+        [SerializeField] private Vector2 interiorMinXZ = new Vector2(-3.72f, -2.30f);
+        [SerializeField] private Vector2 interiorMaxXZ = new Vector2( 3.72f,  3.55f);
+        [SerializeField] private float exteriorCameraOrthoSize = 10.6f;
+        [SerializeField] private float interiorCameraOrthoSize = 6.4f;
 
         private Transform heroTransform;
         private IsometricCameraRig cameraRig;
@@ -44,9 +49,13 @@ namespace AstroCore.Buildings
         private MiningStation[] sceneMines;
 
         private float doorOpenRatio;
+        private float forcedDoorHoldTimer;
         private Vector3 doorLeftClosedPos;
         private Vector3 doorRightClosedPos;
         private bool doorPositionsInitialized;
+
+        private Vector2 pointerDownPos;
+        private bool pointerOutsideUi;
 
         private double carriedPlayerOre;
         private double storedBaseOre = 35d;
@@ -56,6 +65,8 @@ namespace AstroCore.Buildings
         private float conveyorPhase;
 
         public bool IsHeroInsideBase { get; private set; }
+        public bool IsHeroNearOutsideDoor { get; private set; }
+        public float DoorOpenRatio => doorOpenRatio;
         public double CarriedPlayerOre => carriedPlayerOre;
         public double MaxPlayerCarryOre => 40d + (siloStorageLevel - 1) * 20d;
         public double StoredBaseOre => storedBaseOre;
@@ -63,13 +74,21 @@ namespace AstroCore.Buildings
         public int SiloStorageLevel => siloStorageLevel;
         public float SiloFillRatio => Mathf.Clamp01((float)(storedBaseOre / Math.Max(1d, MaxBaseSiloOre)));
 
+        public Vector3 OutsideDoorWorldPosition => doorwayOutsidePad != null
+            ? doorwayOutsidePad.position
+            : transform.TransformPoint(new Vector3(-0.20f, 0.02f, -3.25f));
+
+        public Vector3 InsideFoyerWorldPosition => doorwayInsideSpawn != null
+            ? doorwayInsideSpawn.position
+            : transform.TransformPoint(new Vector3(-0.15f, 0.18f, -1.25f));
+
         public Vector3 ConsoleWorldPosition => interiorConsoleAnchor != null
             ? interiorConsoleAnchor.position
-            : transform.TransformPoint(new Vector3(1.75f, 0.25f, -1.15f));
+            : transform.TransformPoint(new Vector3(1.95f, 0.18f, -1.35f));
 
         public Vector3 HelipadDropWorldPosition => rooftopHelipadDropPoint != null
             ? rooftopHelipadDropPoint.position
-            : transform.TransformPoint(new Vector3(1.95f, 3.05f, 0.65f));
+            : transform.TransformPoint(new Vector3(1.92f, 3.28f, 0.55f));
 
         public event Action OnBaseStateChanged;
 
@@ -100,7 +119,8 @@ namespace AstroCore.Buildings
             GameObject cutawayInteriorWalls,
             Transform leftDoor,
             Transform rightDoor,
-            Transform doorCenter,
+            Transform outsidePad,
+            Transform insideFoyer,
             Transform consoleSpot,
             Transform siloSpot,
             Transform helipadPoint,
@@ -113,7 +133,8 @@ namespace AstroCore.Buildings
             interiorCutawayWallsGroup = cutawayInteriorWalls;
             doorLeftWing = leftDoor;
             doorRightWing = rightDoor;
-            doorwayAnchor = doorCenter;
+            doorwayOutsidePad = outsidePad;
+            doorwayInsideSpawn = insideFoyer;
             interiorConsoleAnchor = consoleSpot;
             siloClusterAnchor = siloSpot;
             rooftopHelipadDropPoint = helipadPoint;
@@ -131,56 +152,170 @@ namespace AstroCore.Buildings
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            HandleDirectDoorClick();
             UpdateDoorwayAndCutaway(dt);
             UpdatePlayerMiningAndSiloDeposit(dt);
             AnimateConveyorsAndSiloFill(dt);
+        }
+
+        /// <summary>
+        /// Kapı butonu ("ÜSSE GİR"), E tuşu veya kapıya doğrudan tıklama ile karakteri kapıdan içeri sokar ve iç mekanı açar.
+        /// </summary>
+        public void EnterBaseThroughDoor()
+        {
+            EnsureReferences();
+            if (heroTransform == null) return;
+
+            forcedDoorHoldTimer = 1.4f;
+            doorOpenRatio = 1f;
+            ApplyDoorWingPositions();
+
+            Vector3 targetInside = InsideFoyerWorldPosition;
+            heroTransform.position = targetInside;
+            // Karakter mesh'i -Z yönüne baktığı için +180° (yani +Z, silolara ve konsola doğru) baksın
+            heroTransform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            SetInsideState(true, immediateCameraFocus: true);
+        }
+
+        /// <summary>
+        /// İçerideyken "<< ÜSTEN DIŞARI ÇIK" butonu veya E tuşu ile karakteri ön kapıdan dışarı çıkarır ve dış kubbeyi kapatır.
+        /// </summary>
+        public void ExitBaseThroughDoor()
+        {
+            EnsureReferences();
+            if (heroTransform == null) return;
+
+            forcedDoorHoldTimer = 1.1f;
+            Vector3 targetOutside = OutsideDoorWorldPosition + new Vector3(0f, 0f, -0.45f);
+            targetOutside.y = 0.02f;
+            heroTransform.position = targetOutside;
+            heroTransform.rotation = Quaternion.Euler(0f, 0f, 0f);
+
+            SetInsideState(false, immediateCameraFocus: true);
+        }
+
+        private void HandleDirectDoorClick()
+        {
+            if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD)
+                return;
+
+            Pointer ptr = Pointer.current;
+            if (ptr == null) return;
+
+            if (ptr.press.wasPressedThisFrame)
+            {
+                pointerOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
+                pointerDownPos = ptr.position.ReadValue();
+            }
+            else if (ptr.press.wasReleasedThisFrame && pointerOutsideUi)
+            {
+                Vector2 upPos = ptr.position.ReadValue();
+                if ((upPos - pointerDownPos).sqrMagnitude <= 400f && Camera.main != null)
+                {
+                    Ray ray = Camera.main.ScreenPointToRay(upPos);
+                    if (Physics.Raycast(ray, out RaycastHit hit, 160f))
+                    {
+                        Transform t = hit.transform;
+                        while (t != null)
+                        {
+                            if (t.name == "FrontEnergyAirlockPortal" || t.name == "DoorEntryPadTrigger")
+                            {
+                                if (IsHeroInsideBase) ExitBaseThroughDoor();
+                                else EnterBaseThroughDoor();
+                                break;
+                            }
+                            if (t.name == "InteriorExitPadTrigger" && IsHeroInsideBase)
+                            {
+                                ExitBaseThroughDoor();
+                                break;
+                            }
+                            t = t.parent;
+                        }
+                    }
+                }
+                pointerOutsideUi = false;
+            }
         }
 
         private void UpdateDoorwayAndCutaway(float dt)
         {
             if (heroTransform == null) return;
 
+            if (forcedDoorHoldTimer > 0f)
+            {
+                forcedDoorHoldTimer = Mathf.Max(0f, forcedDoorHoldTimer - dt);
+            }
+
             Vector3 localHero = transform.InverseTransformPoint(heroTransform.position);
+
+            // Histerezisli iç mekan algılama (kapı eşiğinde titreme yapmaz)
+            float zEnterThreshold = IsHeroInsideBase ? (interiorMinXZ.y - 0.35f) : (interiorMinXZ.y + 0.12f);
             bool insideNow = localHero.x >= interiorMinXZ.x && localHero.x <= interiorMaxXZ.x
-                          && localHero.z >= interiorMinXZ.y && localHero.z <= interiorMaxXZ.y;
+                          && localHero.z >= zEnterThreshold && localHero.z <= interiorMaxXZ.y;
 
             if (insideNow != IsHeroInsideBase)
             {
-                IsHeroInsideBase = insideNow;
-                if (cameraRig != null && !cameraRig.IsFirstPerson)
-                {
-                    cameraRig.SetDesiredZoom(IsHeroInsideBase ? interiorCameraOrthoSize : exteriorCameraOrthoSize);
-                }
-                OnBaseStateChanged?.Invoke();
+                SetInsideState(insideNow, immediateCameraFocus: false);
             }
 
-            // İzometrik bakışta üssün içindeyken çatı ve ön duvarlar kesit (cutaway) olarak gizlenir (Resim 3!),
-            // 1. şahıs bakışta veya dışarıdayken tam kubbeli üs görünür (Resim 1 & 2!).
+            // Dış kapı yakınlık kontrolü ("ÜSSE GİR" butonunu tetikler ve kapı kanatlarını aralar)
+            Vector3 padWorld = OutsideDoorWorldPosition;
+            float distToOutsidePad = Vector2.Distance(
+                new Vector2(heroTransform.position.x, heroTransform.position.z),
+                new Vector2(padWorld.x, padWorld.z));
+
+            IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.65f;
+
             bool showFullExteriorShell = !IsHeroInsideBase || (cameraRig != null && cameraRig.IsFirstPerson);
             if (exteriorCutawayGroup != null && exteriorCutawayGroup.activeSelf != showFullExteriorShell)
             {
                 exteriorCutawayGroup.SetActive(showFullExteriorShell);
             }
-            if (interiorCutawayWallsGroup != null && interiorCutawayWallsGroup.activeSelf == showFullExteriorShell)
+            if (interiorCutawayWallsGroup != null)
             {
-                // İç mekan kesit duvarları içerideyken (veya 1. şahıstayken) görünür; dışarıdan bakarken kubbe silüetini bozmaz!
-                interiorCutawayWallsGroup.SetActive(!showFullExteriorShell || IsHeroInsideBase);
+                bool showInteriorWalls = !showFullExteriorShell || IsHeroInsideBase;
+                if (interiorCutawayWallsGroup.activeSelf != showInteriorWalls)
+                {
+                    interiorCutawayWallsGroup.SetActive(showInteriorWalls);
+                }
             }
 
-            // Ön enerji kapısı: karakter kapıya 3.0m yaklaştığında X-kanatları iki yana kayarak açılır
-            Vector3 doorWorld = doorwayAnchor != null ? doorwayAnchor.position : transform.TransformPoint(new Vector3(-0.20f, 0.2f, -2.55f));
-            float distToDoor = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(doorWorld.x, doorWorld.z));
-            float targetOpen = distToDoor <= 3.05f ? 1f : 0f;
-            doorOpenRatio = Mathf.MoveTowards(doorOpenRatio, targetOpen, dt * 3.8f);
+            float targetOpen = (forcedDoorHoldTimer > 0f || distToOutsidePad <= 3.35f || (IsHeroInsideBase && localHero.z <= -1.1f)) ? 1f : 0f;
+            doorOpenRatio = Mathf.MoveTowards(doorOpenRatio, targetOpen, dt * 4.2f);
+            ApplyDoorWingPositions();
+        }
 
+        private void SetInsideState(bool inside, bool immediateCameraFocus)
+        {
+            IsHeroInsideBase = inside;
+            if (cameraRig != null && !cameraRig.IsFirstPerson)
+            {
+                cameraRig.SetDesiredZoom(inside ? interiorCameraOrthoSize : exteriorCameraOrthoSize);
+                if (immediateCameraFocus)
+                {
+                    Vector3 focusTarget = inside ? transform.position + new Vector3(0f, 0f, 0.35f) : heroTransform.position;
+                    cameraRig.FocusOn(focusTarget);
+                }
+            }
+
+            bool showFullExteriorShell = !IsHeroInsideBase || (cameraRig != null && cameraRig.IsFirstPerson);
+            if (exteriorCutawayGroup != null) exteriorCutawayGroup.SetActive(showFullExteriorShell);
+            if (interiorCutawayWallsGroup != null) interiorCutawayWallsGroup.SetActive(!showFullExteriorShell || IsHeroInsideBase);
+
+            OnBaseStateChanged?.Invoke();
+        }
+
+        private void ApplyDoorWingPositions()
+        {
             CacheInitialDoorPositions();
             if (doorLeftWing != null)
             {
-                doorLeftWing.localPosition = doorLeftClosedPos + Vector3.left * (1.08f * doorOpenRatio);
+                doorLeftWing.localPosition = doorLeftClosedPos + Vector3.left * (1.12f * doorOpenRatio);
             }
             if (doorRightWing != null)
             {
-                doorRightWing.localPosition = doorRightClosedPos + Vector3.right * (1.08f * doorOpenRatio);
+                doorRightWing.localPosition = doorRightClosedPos + Vector3.right * (1.12f * doorOpenRatio);
             }
         }
 
@@ -188,7 +323,6 @@ namespace AstroCore.Buildings
         {
             if (heroTransform == null) return;
 
-            // 1. Karakter maden kuyularının yakınındayken çantasına cevher toplar
             if (carriedPlayerOre < MaxPlayerCarryOre && sceneMines != null)
             {
                 for (int i = 0; i < sceneMines.Length; i++)
@@ -217,15 +351,14 @@ namespace AstroCore.Buildings
                 }
             }
 
-            // 2. Karakter üssün içine girip Cam Silolara veya Hologram Konsola yaklaştığında cevheri silolara depolar!
             if (IsHeroInsideBase && carriedPlayerOre > 0.05d)
             {
-                Vector3 siloPos = siloClusterAnchor != null ? siloClusterAnchor.position : transform.TransformPoint(new Vector3(-0.20f, 0.2f, 0.55f));
+                Vector3 siloPos = siloClusterAnchor != null ? siloClusterAnchor.position : transform.TransformPoint(new Vector3(-0.25f, 0.2f, 0.85f));
                 Vector3 consPos = ConsoleWorldPosition;
                 float dSilo = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(siloPos.x, siloPos.z));
                 float dCons = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(consPos.x, consPos.z));
 
-                if (dSilo <= 2.95f || dCons <= 2.45f)
+                if (dSilo <= 3.10f || dCons <= 2.55f)
                 {
                     depositTickTimer += dt;
                     if (depositTickTimer >= 0.18f)
@@ -301,7 +434,6 @@ namespace AstroCore.Buildings
 
             if (EconomyManager.Instance != null)
             {
-                // Kişisel teslimat anında kredi bonusu kazandırır
                 EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(Math.Max(5d, Math.Round(amount * 8d))));
             }
             OnBaseStateChanged?.Invoke();
@@ -317,7 +449,6 @@ namespace AstroCore.Buildings
         {
             conveyorPhase = Mathf.Repeat(conveyorPhase + dt * 0.55f, 1f);
 
-            // 4 Cam Silodaki 3D cevher yığınlarının doluluk yüksekliği
             float baseFill = Mathf.Lerp(0.28f, 1.02f, SiloFillRatio);
             for (int i = 0; i < siloOrePiles.Length; i++)
             {
@@ -328,7 +459,6 @@ namespace AstroCore.Buildings
                 siloOrePiles[i].localScale = new Vector3(1f, Mathf.Lerp(cur.y, targetY, dt * 5f), 1f);
             }
 
-            // Giriş konveyör bandı (sol önden silolara doğru kayar)
             for (int i = 0; i < intakeConveyorItems.Length; i++)
             {
                 if (intakeConveyorItems[i] == null) continue;
@@ -336,7 +466,6 @@ namespace AstroCore.Buildings
                 intakeConveyorItems[i].localPosition = new Vector3(0f, 0.19f, Mathf.Lerp(-0.62f, 0.62f, t));
             }
 
-            // Çıkış konveyör bandı (silolardan sağ-arka çıkışa doğru kayar)
             for (int i = 0; i < outputConveyorItems.Length; i++)
             {
                 if (outputConveyorItems[i] == null) continue;
