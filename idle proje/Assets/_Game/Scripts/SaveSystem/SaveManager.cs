@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AstroCore.Buildings;
 using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Economy;
@@ -38,11 +39,15 @@ namespace AstroCore.SaveSystem
         public double goldMantissa = 0d;
         public int goldExponent = 0;
 
-        // Yükseltmeler
+        // Yükseltmeler ve Bina Seviyeleri
         public int miningSpeedLevel = 1;
         public int cargoCapacityLevel = 1;
         public int droneHangarLevel = 1;
         public int flightThrustersLevel = 1;
+        public int mine01Level = 1;
+        public int mine02Level = 1;
+        public int refineryLevel = 1;
+        public int launchpadLevel = 1;
 
         // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
@@ -144,6 +149,8 @@ namespace AstroCore.SaveSystem
                 data.flightThrustersLevel = UpgradeManager.Instance.GetLevel(UpgradeCategory.FlightThrusters);
             }
 
+            CaptureBuildingLevels(data);
+
             if (PlanetManager.Instance != null)
             {
                 data.activePlanetId = PlanetManager.Instance.ActivePlanetId;
@@ -201,6 +208,8 @@ namespace AstroCore.SaveSystem
                     UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, data.droneHangarLevel);
                     UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.FlightThrusters, Mathf.Max(1, data.flightThrustersLevel));
                 }
+
+                RestoreBuildingLevels(data);
 
                 if (PlanetManager.Instance != null)
                 {
@@ -282,6 +291,42 @@ namespace AstroCore.SaveSystem
                 UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.CargoCapacity, 1);
                 UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, 1);
             }
+        }
+
+        private static void CaptureBuildingLevels(GameSaveData data)
+        {
+            MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
+            for (int i = 0; i < mines.Length; i++)
+            {
+                if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
+                    data.mine02Level = mines[i].Level;
+                else
+                    data.mine01Level = mines[i].Level;
+            }
+
+            RefineryStation refSt = FindAnyObjectByType<RefineryStation>();
+            if (refSt != null) data.refineryLevel = refSt.Level;
+
+            LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
+            if (padSt != null) data.launchpadLevel = padSt.Level;
+        }
+
+        private static void RestoreBuildingLevels(GameSaveData data)
+        {
+            MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
+            for (int i = 0; i < mines.Length; i++)
+            {
+                if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
+                    mines[i].SetLevel(Mathf.Max(1, data.mine02Level));
+                else
+                    mines[i].SetLevel(Mathf.Max(1, data.mine01Level));
+            }
+
+            RefineryStation refSt = FindAnyObjectByType<RefineryStation>();
+            if (refSt != null) refSt.SetLevel(Mathf.Max(1, data.refineryLevel));
+
+            LaunchpadStation padSt = FindAnyObjectByType<LaunchpadStation>();
+            if (padSt != null) padSt.SetLevel(Mathf.Max(1, data.launchpadLevel));
         }
     }
 }

@@ -25,12 +25,17 @@ namespace AstroCore.Buildings
 
         private BigNumber storedOre = BigNumber.Zero;
         private double fractionalAccumulator;
+        private float overchargeRemaining;
+        private float pulseTimer;
 
         public BuildingConfigSO Config => config;
         public ResourceDefinitionSO Resource => resourceDefinition;
         public int Level => level;
         public bool IsUnlocked => isUnlocked;
         public BigNumber StoredOre => storedOre;
+        public bool IsOvercharged => overchargeRemaining > 0.01f;
+        public float OverchargeRemainingSeconds => overchargeRemaining;
+        public bool IsStorageFull => isUnlocked && storedOre >= MaxCapacity;
 
         public BigNumber MaxCapacity => config != null ? config.GetCapacityAtLevel(level) : new BigNumber(25);
 
@@ -40,7 +45,8 @@ namespace AstroCore.Buildings
             {
                 double baseRate = config != null ? config.GetRateAtLevel(level) : 2d;
                 double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
-                return baseRate * speedMult;
+                double boostMult = IsOvercharged ? 2.0d : 1.0d;
+                return baseRate * speedMult * boostMult;
             }
         }
 
@@ -81,6 +87,12 @@ namespace AstroCore.Buildings
 
         private void Update()
         {
+            UpdateScalePulse();
+            if (overchargeRemaining > 0f)
+            {
+                overchargeRemaining = Mathf.Max(0f, overchargeRemaining - Time.deltaTime);
+            }
+
             if (!isUnlocked || config == null) return;
             if (veinDepletion != null && veinDepletion.IsDepleted) return;
 
@@ -136,7 +148,60 @@ namespace AstroCore.Buildings
         {
             if (isUnlocked) return;
             isUnlocked = true;
+            TriggerPulse();
             OnInventoryChanged?.Invoke(this);
+        }
+
+        public void ActivateOvercharge(float durationSeconds = 10f)
+        {
+            overchargeRemaining = Mathf.Max(overchargeRemaining, durationSeconds);
+            TriggerPulse();
+            OnInventoryChanged?.Invoke(this);
+        }
+
+        public (int count, BigNumber cost, bool canAfford) GetUpgradeQuote(int requestedCount)
+        {
+            double baseCost = config != null ? config.baseUpgradeCost : 25d;
+            float growth = config != null ? config.costGrowthRate : 1.15f;
+            BigNumber balance = EconomyManager.Instance != null
+                ? EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits)
+                : BigNumber.Zero;
+
+            int count = requestedCount <= 0
+                ? Mathf.Max(1, CostCalculator.GetMaxAffordableCount(baseCost, growth, level, balance))
+                : requestedCount;
+
+            BigNumber cost = CostCalculator.GetBulkCost(baseCost, growth, level, count);
+            bool afford = balance >= cost;
+            return (count, cost, afford);
+        }
+
+        public bool TryUpgrade(int requestedCount)
+        {
+            if (EconomyManager.Instance == null) return false;
+            var quote = GetUpgradeQuote(requestedCount);
+            if (!quote.canAfford || quote.count <= 0) return false;
+            if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, quote.cost)) return false;
+
+            level += quote.count;
+            TriggerPulse();
+            OnInventoryChanged?.Invoke(this);
+            return true;
+        }
+
+        private void TriggerPulse()
+        {
+            pulseTimer = 0.22f;
+        }
+
+        private void UpdateScalePulse()
+        {
+            if (pulseTimer <= 0f) return;
+            pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);
+            float t = 1f - (pulseTimer / 0.22f);
+            float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.09f;
+            transform.localScale = new Vector3(s, 1f + Mathf.Sin(t * Mathf.PI) * 0.13f, s);
+            if (pulseTimer <= 0f) transform.localScale = Vector3.one;
         }
     }
 }

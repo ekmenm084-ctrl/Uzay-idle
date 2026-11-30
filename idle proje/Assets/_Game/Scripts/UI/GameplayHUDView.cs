@@ -3,6 +3,7 @@ using AstroCore.Economy;
 using AstroCore.Planets;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace AstroCore.UI
 {
@@ -26,6 +27,7 @@ namespace AstroCore.UI
         [SerializeField] private UnityEngine.UI.Button galaxyMapButton;
         [SerializeField] private UnityEngine.UI.Button shopButton;
         [SerializeField] private UnityEngine.UI.Button settingsButton;
+        [SerializeField] private UnityEngine.UI.Button pauseButton;
         [SerializeField] private UnityEngine.UI.Button launchPlanetButton;
 
         [Header("Yükseltme Kartları")]
@@ -42,11 +44,23 @@ namespace AstroCore.UI
             if (galaxyMapButton != null) galaxyMapButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.GalaxyMap));
             if (shopButton != null) shopButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.Shop));
             if (settingsButton != null) settingsButton.onClick.AddListener(() => UIManager.Instance?.ShowScreen(UIScreenType.Settings));
+            if (pauseButton != null) pauseButton.onClick.AddListener(() => UIManager.Instance?.OpenPause());
             if (launchPlanetButton != null) launchPlanetButton.onClick.AddListener(OnLaunchClicked);
 
             if (upgradeSpeedButton != null) upgradeSpeedButton.onClick.AddListener(() => BuyUpgrade(UpgradeCategory.MiningSpeed));
             if (upgradeCargoButton != null) upgradeCargoButton.onClick.AddListener(() => BuyUpgrade(UpgradeCategory.CargoCapacity));
             if (upgradeDroneButton != null) upgradeDroneButton.onClick.AddListener(() => BuyUpgrade(UpgradeCategory.DroneHangar));
+        }
+
+        private void Update()
+        {
+            if (UIManager.Instance != null
+                && UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD
+                && Keyboard.current != null
+                && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                UIManager.Instance.OpenPause();
+            }
         }
 
         private void OnEnable()
@@ -73,12 +87,13 @@ namespace AstroCore.UI
             UnityEngine.UI.Button settingsBtn, UnityEngine.UI.Button launchBtn,
             UnityEngine.UI.Button speedBtn, TMP_Text speedLbl,
             UnityEngine.UI.Button cargoBtn, TMP_Text cargoLbl,
-            UnityEngine.UI.Button droneBtn, TMP_Text droneLbl)
+            UnityEngine.UI.Button droneBtn, TMP_Text droneLbl,
+            UnityEngine.UI.Button pauseBtn = null)
         {
             planetNameText = planetName; planetPercentText = planetPct; planetProgressSlider = progSlider;
             creditsText = credits; shardsText = shards; fuelText = fuel; goldText = gold;
             menuButton = menuBtn; galaxyMapButton = mapBtn; shopButton = shopBtn;
-            settingsButton = settingsBtn; launchPlanetButton = launchBtn;
+            settingsButton = settingsBtn; pauseButton = pauseBtn; launchPlanetButton = launchBtn;
             upgradeSpeedButton = speedBtn; upgradeSpeedLabel = speedLbl;
             upgradeCargoButton = cargoBtn; upgradeCargoLabel = cargoLbl;
             upgradeDroneButton = droneBtn; upgradeDroneLabel = droneLbl;
@@ -117,10 +132,10 @@ namespace AstroCore.UI
         private void RefreshCurrencies()
         {
             if (EconomyManager.Instance == null) return;
-            if (creditsText != null) creditsText.text = $"Kredi: {EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits).ToShortString()}";
-            if (shardsText != null) shardsText.text = $"Kristal: {EconomyManager.Instance.GetBalance(CurrencyType.CrystalShards).ToShortString()}";
-            if (fuelText != null) fuelText.text = $"Yakıt: {EconomyManager.Instance.GetBalance(CurrencyType.PlasmaFuel).ToShortString()}";
-            if (goldText != null) goldText.text = $"Altın: {EconomyManager.Instance.GetBalance(CurrencyType.GoldIngots).ToShortString()}";
+            if (creditsText != null) creditsText.text = EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits).ToShortString();
+            if (shardsText != null) shardsText.text = EconomyManager.Instance.GetBalance(CurrencyType.CrystalShards).ToShortString();
+            if (fuelText != null) fuelText.text = EconomyManager.Instance.GetBalance(CurrencyType.PlasmaFuel).ToShortString();
+            if (goldText != null) goldText.text = EconomyManager.Instance.GetBalance(CurrencyType.GoldIngots).ToShortString();
         }
 
         private void RefreshPlanetHeader()

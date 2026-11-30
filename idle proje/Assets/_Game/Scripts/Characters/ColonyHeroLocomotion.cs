@@ -6,7 +6,7 @@ namespace AstroCore.Characters
 {
     /// <summary>
     /// Aktif 3D koloni karakterini gezegen yüzeyinde hareket kontrol butonu / joystick ile yürüten,
-    /// bina engellerinin etrafından kaydıran, zemin yüksekliğine oturtan ve izometrik kamerayla takip eden kontrolcü.
+    /// hem izometrik bakışı hem de 1. şahıs (FPS) bakışı destekleyen hareket kontrolcüsü.
     /// </summary>
     public sealed class ColonyHeroLocomotion : MonoBehaviour
     {
@@ -14,6 +14,7 @@ namespace AstroCore.Characters
         [SerializeField] private float walkSpeed = 3.5f;
         [SerializeField] private float runSpeed = 6.4f;
         [SerializeField] private float rotationSharpness = 14f;
+        [SerializeField] private float firstPersonTurnSpeed = 112f;
         [SerializeField] private float planetWalkableRadius = 12.6f;
         [SerializeField] private bool followWithCamera = true;
 
@@ -23,6 +24,7 @@ namespace AstroCore.Characters
         // Koloni binalarının dairesel çarpışma izleri (x, z, yarıçap) — karakter içlerinden geçmez, doğal kayar
         private static readonly Vector3[] BuildingObstacles =
         {
+            new Vector3( 0.00f,  1.35f, 0.82f), // HubCommandArch
             new Vector3(-4.20f,  3.60f, 1.95f), // RefineryStation_Main
             new Vector3( 4.50f,  3.60f, 1.95f), // LaunchpadStation_Main
             new Vector3(-6.20f, -4.50f, 1.55f), // MiningStation_01_Copper
@@ -41,19 +43,26 @@ namespace AstroCore.Characters
             {
                 cameraRig = FindAnyObjectByType<IsometricCameraRig>();
             }
+            if (cameraRig != null)
+            {
+                cameraRig.SetFirstPersonHeroRoot(transform);
+            }
             SnapToSurface();
         }
 
         public void Configure(IsometricCameraRig camRig)
         {
             cameraRig = camRig;
+            if (cameraRig != null)
+            {
+                cameraRig.SetFirstPersonHeroRoot(transform);
+            }
         }
 
         private void Update()
         {
             RefreshActiveRigReference();
 
-            // Yalnızca oyun içi HUD aktifken (modal pencere açık değilken) hareket etsin
             bool hudInteractable = UIManager.Instance == null || UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD;
             Vector2 rawInput = Vector2.zero;
             bool sprint = false;
@@ -64,14 +73,20 @@ namespace AstroCore.Characters
                 sprint = MovementJoystickControl.Instance.IsSprinting;
             }
 
-            float inputMag = Mathf.Clamp01(rawInput.magnitude);
             float dt = Time.deltaTime;
+            bool isFirstPerson = cameraRig != null && cameraRig.IsFirstPerson;
 
+            if (isFirstPerson)
+            {
+                UpdateFirstPersonMovement(rawInput, sprint, dt);
+                return;
+            }
+
+            float inputMag = Mathf.Clamp01(rawInput.magnitude);
             if (inputMag > 0.04f && dt > 0f)
             {
-                // İzometrik kameranın yatay bakış yönüne göre ekran Yukarı/Sağ vektörleri
-                Vector3 camFwd = Vector3.forward;
-                Vector3 camRight = Vector3.right;
+                Vector3 camFwd;
+                Vector3 camRight;
                 if (cameraRig != null && cameraRig.TargetCamera != null)
                 {
                     Transform ct = cameraRig.TargetCamera.transform;
@@ -80,7 +95,6 @@ namespace AstroCore.Characters
                 }
                 else
                 {
-                    // Varsayılan 45 derece izometrik kamera açısı
                     camFwd = new Vector3(0.7071068f, 0f, 0.7071068f);
                     camRight = new Vector3(0.7071068f, 0f, -0.7071068f);
                 }
@@ -100,7 +114,6 @@ namespace AstroCore.Characters
                 CurrentVelocity = (nextPos - transform.position) / Mathf.Max(dt, 0.0001f);
                 transform.position = nextPos;
 
-                // Karakter mesh'inin ön yüzü -Z olduğu için +Z ekseni -moveDir yönüne bakmalıdır!
                 if (moveDir.sqrMagnitude > 1e-4f)
                 {
                     Quaternion targetRot = Quaternion.LookRotation(-moveDir, Vector3.up);
@@ -130,6 +143,57 @@ namespace AstroCore.Characters
             }
         }
 
+        private void UpdateFirstPersonMovement(Vector2 rawInput, bool sprint, float dt)
+        {
+            if (dt <= 0f) return;
+
+            bool hasTurn = Mathf.Abs(rawInput.x) > 0.06f;
+            bool hasForward = Mathf.Abs(rawInput.y) > 0.06f;
+
+            if (hasTurn)
+            {
+                cameraRig.AddFirstPersonYaw(rawInput.x * firstPersonTurnSpeed * dt);
+            }
+
+            // Karakter mesh'inin ön yüzü -Z olduğu için +180 derece ile kameranın bakış yönüne hizalanır
+            transform.rotation = Quaternion.Euler(0f, cameraRig.FirstPersonYaw + 180f, 0f);
+
+            if (hasForward)
+            {
+                float absY = Mathf.Clamp01(Mathf.Abs(rawInput.y));
+                bool movingForward = rawInput.y > 0f;
+                bool useRun = movingForward && (sprint || absY > 0.68f);
+                float moveSpeed = movingForward
+                    ? (useRun ? Mathf.Lerp(walkSpeed, runSpeed, (absY - 0.06f) / 0.94f) : Mathf.Lerp(walkSpeed * 0.55f, walkSpeed, absY / 0.68f))
+                    : (walkSpeed * 0.72f * absY);
+
+                Vector3 moveDir = cameraRig.FirstPersonPlanarForward * Mathf.Sign(rawInput.y);
+                Vector3 nextPos = transform.position + moveDir * (moveSpeed * dt);
+                nextPos = ResolvePlanetBoundsAndObstacles(nextPos);
+                nextPos.y = SampleColonyGroundHeight(nextPos.x, nextPos.z);
+
+                CurrentVelocity = (nextPos - transform.position) / Mathf.Max(dt, 0.0001f);
+                transform.position = nextPos;
+
+                if (cachedRig != null)
+                {
+                    cachedRig.SetMovementInputMagnitude(absY, useRun);
+                }
+                cameraRig.NotifyFirstPersonMotion(absY * (useRun ? 1.0f : 0.65f));
+                cameraRig.FocusOn(transform.position);
+            }
+            else
+            {
+                CurrentVelocity = Vector3.zero;
+                float turnStep = hasTurn ? Mathf.Abs(rawInput.x) * 0.32f : 0f;
+                if (cachedRig != null)
+                {
+                    cachedRig.SetMovementInputMagnitude(turnStep, false);
+                }
+                cameraRig.NotifyFirstPersonMotion(0f);
+            }
+        }
+
         private void RefreshActiveRigReference()
         {
             if (transform.childCount == 0)
@@ -151,14 +215,12 @@ namespace AstroCore.Characters
         {
             Vector2 xz = new Vector2(candidate.x, candidate.z);
 
-            // 1. Gezegen platosu dış sınır çemberi
             float distFromCenter = xz.magnitude;
             if (distFromCenter > planetWalkableRadius)
             {
                 xz = xz / distFromCenter * planetWalkableRadius;
             }
 
-            // 2. Koloni binaları çevresinden yumuşak teğetsel kayma
             const float heroRadius = 0.42f;
             for (int i = 0; i < BuildingObstacles.Length; i++)
             {
@@ -180,7 +242,6 @@ namespace AstroCore.Characters
         private static float SampleColonyGroundHeight(float x, float z)
         {
             float r = Mathf.Sqrt(x * x + z * z);
-            // Merkez halka (r <= 1.70 -> y=0.26) ve Merkez platform (r <= 2.75 -> y=0.14), ana gezegen zemini y=0.02
             float ringBlend = 1f - Mathf.SmoothStep(1.55f, 1.85f, r);
             float padBlend = 1f - Mathf.SmoothStep(2.55f, 2.90f, r);
             return 0.02f + padBlend * 0.11f + ringBlend * 0.11f;

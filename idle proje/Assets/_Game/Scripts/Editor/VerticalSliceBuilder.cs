@@ -50,6 +50,10 @@ namespace AstroCore.EditorTools
             var characters = CharacterSystemBuilder.BuildAssetsAndPrefabs(sprites);
 
             Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            var colonyMats = ColonyWorldVisualBuilder.EnsureColonyMaterials();
+            ColonyWorldVisualBuilder.BuildRichColonyEnvironment(scene, colonyMats);
+            ColonyWorldVisualBuilder.UpgradeColonyBuildingsInScene(scene, colonyMats);
+            ColonyWorldVisualBuilder.AttachAllWorldStatusBars(GetSprite(sprites, "Hud_WorldBar_Bg_Exact"));
             WireManagers(scene, planets, upgrades, crates, daily);
             GameObject coreRoot = FindOrCreateRoot(scene, "--- CORE & MANAGERS ---");
             CharacterSystemBuilder.WireSceneAndPreviewStage(scene, coreRoot, characters, out GameObject stageRoot, out Camera prevCam, out Transform turntableMount);
@@ -100,6 +104,8 @@ namespace AstroCore.EditorTools
                 ["UI_Slider_Fill"] = new Vector4(14, 4, 14, 4),
                 ["Settings_SliderTrack_Exact"] = new Vector4(20, 4, 20, 4),
                 ["Settings_SliderFill_Exact"] = new Vector4(20, 4, 20, 4),
+                ["Hud_Planet_ProgTrack_Exact"] = new Vector4(16, 4, 16, 4),
+                ["Hud_Planet_ProgFill_Exact"] = new Vector4(16, 4, 16, 4),
                 ["UI_Dropdown_Box"] = new Vector4(24, 16, 24, 16)
             };
 
@@ -118,7 +124,10 @@ namespace AstroCore.EditorTools
                         || fileName == "DailyReward_Dialog_Exact"
                         || fileName == "Hangar_Dialog_Exact"
                         || fileName == "Shop_Dialog_Exact"
-                        || fileName == "CharacterSelect_Dialog_Exact";
+                        || fileName == "CharacterSelect_Dialog_Exact"
+                        || fileName == "Pause_Dialog_Exact"
+                        || fileName == "Pause_Btn_HUD_Exact"
+                        || fileName.StartsWith("Hud_");
                     int targetMaxSize = highResExact ? 2048 : importer.maxTextureSize;
                     TextureImporterCompression targetComp = highResExact ? TextureImporterCompression.Uncompressed : importer.textureCompression;
 
@@ -425,8 +434,13 @@ namespace AstroCore.EditorTools
                 charSelectPanel = CharacterSystemBuilder.BuildCharacterSelectPanel(canvasGo.transform, sprites, characters, charStageRoot, charPrevCam, charTurntableMount);
             }
 
+            // 8. Duraklatma (Pause) Menüsü Paneli (Modal Overlay - 1:1 Referans Tasarım)
+            GameObject pausePanel = CreateFullscreenPanel("PausePanel", canvasGo.transform, new Color(0.03f, 0.05f, 0.10f, 0.68f));
+            var pauseView = pausePanel.AddComponent<PauseView>();
+            BuildPausePanel(pausePanel.transform, pauseView, sprites);
+
             // Oyun Ana Menü ile başlar!
-            uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu, charSelectPanel);
+            uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu, charSelectPanel, pausePanel);
             EditorUtility.SetDirty(canvasGo);
         }
 
@@ -557,36 +571,28 @@ namespace AstroCore.EditorTools
 
         private static void BuildHUDPanel(Transform parent, GameplayHUDView view, Dictionary<string, Sprite> sprites)
         {
-            Color cardBg = new Color(0.07f, 0.12f, 0.21f, 0.90f);
-            Color cyanBorder = new Color(0.30f, 0.85f, 1.0f, 0.85f);
+            // Üst mavi şerit kaldırıldı: her bilgi öğesi üst hizada bağımsız, renkli ve modern bilim-kurgu kapsülleri olarak dizilir
+            UnityEngine.UI.Slider progSlider = CreateHudPlanetBadge(
+                parent,
+                new Vector2(24f, -14f),
+                new Vector2(500f, 94f),
+                GetSprite(sprites, "Hud_Planet_Card_Exact"),
+                GetSprite(sprites, "Hud_Planet_ProgTrack_Exact"),
+                GetSprite(sprites, "Hud_Planet_ProgFill_Exact"),
+                out TMP_Text pName,
+                out TMP_Text pPct);
 
-            GameObject topBar = CreateStyledCard("TopBar", parent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(-60f, 115f), cardBg, cyanBorder);
-            TMP_Text pName = CreateLabel("PlanetNameText", topBar.transform, "Kızıl Çöl (DESERT-01)", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(26f, -14f), new Vector2(460f, 44f), 30, TextAlignmentOptions.Left);
-            TMP_Text pPct = CreateLabel("PlanetPercentText", topBar.transform, "%0", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(500f, -14f), new Vector2(110f, 44f), 30, TextAlignmentOptions.Right);
+            TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(544f, -18f), new Vector2(276f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "50");
+            TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(838f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "10");
+            TMP_Text fuTxt = CreateHudCurrencyBadge("FuelBadge", "FuelText", parent, new Vector2(1124f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Fuel_Exact"), "5");
+            TMP_Text goTxt = CreateHudCurrencyBadge("GoldBadge", "GoldText", parent, new Vector2(1410f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Gold_Exact"), "0");
 
-            UnityEngine.UI.Slider progSlider = CreateSimpleSlider("PlanetProgressSlider", topBar.transform, new Vector2(-620f, -68f), new Vector2(580f, 24f));
+            // Sağ Üst Duraklatma (Pause) Butonu - üst kapsüllerle aynı hizada
+            var pauseBtn = CreateHudPauseButton(parent, GetSprite(sprites, "Pause_Btn_HUD_Exact"));
 
-            TMP_Text crTxt = CreateLabel("CreditsText", topBar.transform, "Kredi: 50", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-760f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
-            TMP_Text shTxt = CreateLabel("ShardsText", topBar.transform, "Kristal: 10", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-520f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
-            TMP_Text fuTxt = CreateLabel("FuelText", topBar.transform, "Yakıt: 5", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-280f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
-            TMP_Text goTxt = CreateLabel("GoldText", topBar.transform, "Altın: 0", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(220f, 48f), 26, TextAlignmentOptions.Left);
-
-            // Sol Üst Hızlı Erişim Butonları
-            var menuBtn = CreateButton("MenuButton", parent, "Ana Menü", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -150f), new Vector2(180f, 64f), cardBg, out _);
-            var mapBtn = CreateButton("GalaxyMapButton", parent, "Harita", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(225f, -150f), new Vector2(165f, 64f), new Color(0.15f, 0.45f, 0.72f, 0.95f), out _);
-            var shopBtn = CreateButton("ShopButton", parent, "Mağaza", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(405f, -150f), new Vector2(165f, 64f), new Color(0.75f, 0.48f, 0.12f, 0.95f), out _);
-            var setBtn = CreateButton("SettingsButton", parent, "Ayarlar", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -150f), new Vector2(165f, 64f), cardBg, out _);
-
-            var launchBtn = CreateButton("LaunchPlanetButton", parent, "Sonraki Gezegene Uç", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 195f), new Vector2(380f, 76f), new Color(0.12f, 0.68f, 0.35f, 0.95f), out _);
-
-            // Alt Yükseltme Kartları
-            GameObject bottomBar = CreateStyledCard("BottomUpgradeBar", parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(1280f, 150f), cardBg, cyanBorder);
-            var speedBtn = CreateButton("UpgradeSpeedBtn", bottomBar.transform, "Kazı Hızı (Lv.1)\n35 Kredi", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(390f, 118f), new Color(0.16f, 0.38f, 0.62f, 1f), out TMP_Text speedLbl);
-            var cargoBtn = CreateButton("UpgradeCargoBtn", bottomBar.transform, "Kargo Kap. (Lv.1)\n45 Kredi", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(390f, 118f), new Color(0.16f, 0.38f, 0.62f, 1f), out TMP_Text cargoLbl);
-            var droneBtn = CreateButton("UpgradeDroneBtn", bottomBar.transform, "Yeni Drone (Lv.1)\n120 Kredi", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(390f, 118f), new Color(0.85f, 0.45f, 0.15f, 1f), out TMP_Text droneLbl);
-
-            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, menuBtn, mapBtn, shopBtn, setBtn, launchBtn, speedBtn, speedLbl, cargoBtn, cargoLbl, droneBtn, droneLbl);
+            view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
+            BuildBuildingInteractionSheet(parent, sprites);
         }
 
         private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
@@ -1265,6 +1271,390 @@ namespace AstroCore.EditorTools
                 highBtn, highImg, highLbl,
                 langBtn, langTxt,
                 cloudBtn, supportBtn);
+        }
+
+        private static UnityEngine.UI.Slider CreateHudPlanetBadge(
+            Transform parent,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Sprite cardSprite,
+            Sprite trackSprite,
+            Sprite fillSprite,
+            out TMP_Text planetNameText,
+            out TMP_Text planetPctText)
+        {
+            var go = new GameObject("PlanetProgressBadge");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            var bg = go.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = cardSprite;
+            bg.preserveAspect = false;
+            bg.color = Color.white;
+            bg.raycastTarget = false;
+
+            planetNameText = CreateLabel(
+                "PlanetNameText", go.transform, "Kızıl Çöl (DESERT-01)",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(-6f, -15f), new Vector2(-194f, 34f),
+                22, TextAlignmentOptions.Left);
+            planetNameText.fontStyle = FontStyles.Bold;
+            planetNameText.textWrappingMode = TextWrappingModes.NoWrap;
+            planetNameText.overflowMode = TextOverflowModes.Ellipsis;
+
+            planetPctText = CreateLabel(
+                "PlanetPercentText", go.transform, "%0",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-18f, -15f), new Vector2(75f, 28f),
+                20, TextAlignmentOptions.Center);
+            planetPctText.fontStyle = FontStyles.Bold;
+            planetPctText.color = new Color(0.45f, 1.00f, 0.90f, 1f);
+
+            // Alt kısımda parlak camgöbeği-zümrüt ilerleme çubuğu
+            var sliderGo = new GameObject("PlanetProgressSlider");
+            sliderGo.transform.SetParent(go.transform, false);
+            var sRt = sliderGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 0f);
+            sRt.anchorMax = new Vector2(1f, 0f);
+            sRt.pivot = new Vector2(0.5f, 0f);
+            sRt.offsetMin = new Vector2(86f, 17f);
+            sRt.offsetMax = new Vector2(-20f, 35f);
+
+            var trackImg = sliderGo.AddComponent<UnityEngine.UI.Image>();
+            trackImg.sprite = trackSprite;
+            trackImg.type = trackSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            trackImg.color = Color.white;
+            trackImg.raycastTarget = false;
+
+            var fillArea = new GameObject("Fill Area");
+            fillArea.transform.SetParent(sliderGo.transform, false);
+            var faRt = fillArea.AddComponent<RectTransform>();
+            faRt.anchorMin = Vector2.zero;
+            faRt.anchorMax = Vector2.one;
+            faRt.offsetMin = new Vector2(2f, 2f);
+            faRt.offsetMax = new Vector2(-2f, -2f);
+
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(fillArea.transform, false);
+            var fRt = fillGo.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+
+            var fillImg = fillGo.AddComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = fillSprite;
+            fillImg.type = fillSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            fillImg.color = Color.white;
+            fillImg.raycastTarget = false;
+
+            var slider = sliderGo.AddComponent<UnityEngine.UI.Slider>();
+            slider.interactable = false;
+            slider.transition = UnityEngine.UI.Selectable.Transition.None;
+            slider.fillRect = fRt;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 0f;
+            return slider;
+        }
+
+        private static TMP_Text CreateHudCurrencyBadge(
+            string badgeName,
+            string textName,
+            Transform parent,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Sprite pillSprite,
+            string initialValue)
+        {
+            var go = new GameObject(badgeName);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            var bg = go.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = pillSprite;
+            bg.preserveAspect = false;
+            bg.color = Color.white;
+            bg.raycastTarget = false;
+
+            var valGo = new GameObject(textName);
+            valGo.transform.SetParent(go.transform, false);
+            var vrt = valGo.AddComponent<RectTransform>();
+            vrt.anchorMin = Vector2.zero;
+            vrt.anchorMax = Vector2.one;
+            vrt.offsetMin = new Vector2(76f, 10f);
+            vrt.offsetMax = new Vector2(-20f, -32f);
+
+            var tmp = valGo.AddComponent<TextMeshProUGUI>();
+            tmp.text = initialValue;
+            tmp.fontSize = 27f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.alignment = TextAlignmentOptions.Left;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            tmp.raycastTarget = false;
+
+            var sh = valGo.AddComponent<UnityEngine.UI.Shadow>();
+            sh.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.88f);
+            sh.effectDistance = new Vector2(1.5f, -1.5f);
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button CreateHudPauseButton(Transform parent, Sprite hudPauseSprite)
+        {
+            var go = new GameObject("PauseButton");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-24f, -18f);
+            rt.sizeDelta = new Vector2(180f, 86f);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = hudPauseSprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.76f, 0.86f, 0.94f, 1f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            return btn;
+        }
+
+        private static void BuildBuildingInteractionSheet(Transform hudParent, Dictionary<string, Sprite> sprites)
+        {
+            var controllerGo = new GameObject("BuildingInteractionController");
+            controllerGo.transform.SetParent(hudParent, false);
+            var ctrlRt = controllerGo.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = Vector2.zero;
+            ctrlRt.anchorMax = Vector2.one;
+            ctrlRt.offsetMin = Vector2.zero;
+            ctrlRt.offsetMax = Vector2.zero;
+            var sheetView = controllerGo.AddComponent<BuildingInteractionSheetView>();
+
+            var cardGo = new GameObject("BuildingInspectorCard");
+            cardGo.transform.SetParent(controllerGo.transform, false);
+            var cRt = cardGo.AddComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0.5f, 0f);
+            cRt.anchorMax = new Vector2(0.5f, 0f);
+            cRt.pivot = new Vector2(0.5f, 0f);
+            cRt.anchoredPosition = new Vector2(40f, 18f);
+            cRt.sizeDelta = new Vector2(720f, 210f);
+
+            var cardBg = cardGo.AddComponent<UnityEngine.UI.Image>();
+            cardBg.sprite = GetSprite(sprites, "Hud_Building_Sheet_Exact");
+            cardBg.preserveAspect = false;
+            cardBg.color = Color.white;
+            cardBg.raycastTarget = true;
+
+            TMP_Text titleTxt = CreateLabel(
+                "TitleText", cardGo.transform, "BAKIR MADENİ · LV.1",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(26f, -14f), new Vector2(-260f, 32f),
+                23, TextAlignmentOptions.Left);
+            titleTxt.fontStyle = FontStyles.Bold;
+            titleTxt.color = new Color(0.45f, 0.94f, 1.00f, 1f);
+
+            // Sağ Üst x1 / x10 / MAX mod butonları + Kapatma (X)
+            var b1 = CreateModePill("Buy1Btn", cardGo.transform, new Vector2(-196f, -15f), "x1", out var b1Img);
+            var b10 = CreateModePill("Buy10Btn", cardGo.transform, new Vector2(-138f, -15f), "x10", out var b10Img);
+            var bMax = CreateModePill("BuyMaxBtn", cardGo.transform, new Vector2(-76f, -15f), "MAX", out var bMaxImg);
+            var closeBtn = CreateModePill("CloseSheetBtn", cardGo.transform, new Vector2(-22f, -15f), "X", out var closeImg, width: 38f);
+            closeImg.color = new Color(0.75f, 0.22f, 0.24f, 0.92f);
+
+            TMP_Text statsTxt = CreateLabel(
+                "StatsText", cardGo.transform, "Kazım Hızı: 2.5/sn | Depo: 0 / 25",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -49f), new Vector2(-52f, 28f),
+                19, TextAlignmentOptions.Left);
+
+            // Milestone (Lv.10 / 25 / 50 -> x2) İlerleme Çubuğu
+            var mileTrack = new GameObject("MilestoneBarTrack");
+            mileTrack.transform.SetParent(cardGo.transform, false);
+            var mtRt = mileTrack.AddComponent<RectTransform>();
+            mtRt.anchorMin = new Vector2(0f, 1f);
+            mtRt.anchorMax = new Vector2(1f, 1f);
+            mtRt.pivot = new Vector2(0.5f, 1f);
+            mtRt.anchoredPosition = new Vector2(0f, -80f);
+            mtRt.sizeDelta = new Vector2(-52f, 22f);
+            var mtImg = mileTrack.AddComponent<UnityEngine.UI.Image>();
+            mtImg.sprite = GetSprite(sprites, "Hud_Planet_ProgTrack_Exact");
+            mtImg.type = mtImg.sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            mtImg.color = Color.white;
+
+            var mileFill = new GameObject("MilestoneFill");
+            mileFill.transform.SetParent(mileTrack.transform, false);
+            var mfRt = mileFill.AddComponent<RectTransform>();
+            mfRt.anchorMin = Vector2.zero;
+            mfRt.anchorMax = new Vector2(0.2f, 1f);
+            mfRt.offsetMin = new Vector2(2f, 2f);
+            mfRt.offsetMax = new Vector2(-2f, -2f);
+            var mfImg = mileFill.AddComponent<UnityEngine.UI.Image>();
+            mfImg.sprite = GetSprite(sprites, "Hud_Planet_ProgFill_Exact");
+            mfImg.type = mfImg.sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            mfImg.color = Color.white;
+
+            TMP_Text mileLbl = CreateLabel(
+                "MilestoneLabel", mileTrack.transform, "Sonraki x2 Hız Eşiği: Lv.1 / 10",
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero,
+                15, TextAlignmentOptions.Center);
+            mileLbl.fontStyle = FontStyles.Bold;
+
+            // Alt 2 Aksiyon Butonu (Sol: Seviye Yükselt, Sağ: 2x Hızlandır / Hangar / Kalkış)
+            var primBtn = CreateSheetActionButton(
+                "PrimaryUpgradeBtn", cardGo.transform,
+                new Vector2(26f, 16f), new Vector2(0f, 0f), new Vector2(324f, 74f),
+                GetSprite(sprites, "Hud_Btn_ActionGreen"),
+                "▲ YÜKSELT (+1)\n25 Kredi", out TMP_Text primLbl);
+
+            var secBtn = CreateSheetActionButton(
+                "SecondaryActionBtn", cardGo.transform,
+                new Vector2(-26f, 16f), new Vector2(1f, 0f), new Vector2(324f, 74f),
+                GetSprite(sprites, "Hud_Btn_ActionAmber"),
+                ">> 2X HIZLANDIR\n(10 Saniye)", out TMP_Text secLbl);
+
+            sheetView.WireReferences(
+                cardGo, titleTxt, statsTxt, mileLbl, mfRt, closeBtn,
+                b1, b1Img, b10, b10Img, bMax, bMaxImg,
+                primBtn, primLbl, secBtn, secLbl);
+
+            cardGo.SetActive(false);
+        }
+
+        private static UnityEngine.UI.Button CreateModePill(string name, Transform parent, Vector2 topRightPos, string label, out UnityEngine.UI.Image bgImg, float width = 52f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = topRightPos;
+            rt.sizeDelta = new Vector2(width, 30f);
+
+            bgImg = go.AddComponent<UnityEngine.UI.Image>();
+            bgImg.color = new Color(0.10f, 0.20f, 0.34f, 0.92f);
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = bgImg;
+
+            TMP_Text lbl = CreateLabel("Text", go.transform, label, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 16, TextAlignmentOptions.Center);
+            lbl.fontStyle = FontStyles.Bold;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Button CreateSheetActionButton(
+            string name, Transform parent,
+            Vector2 anchoredPos, Vector2 anchorAndPivot, Vector2 size,
+            Sprite sprite, string initialText, out TMP_Text label)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorAndPivot;
+            rt.anchorMax = anchorAndPivot;
+            rt.pivot = anchorAndPivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.95f, 1.0f, 1.0f, 1f);
+            cb.pressedColor = new Color(0.80f, 0.86f, 0.92f, 1f);
+            cb.disabledColor = new Color(0.45f, 0.50f, 0.58f, 0.85f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            label = CreateLabel("Label", go.transform, initialText, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-18f, -8f), 19, TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+            return btn;
+        }
+
+        private static void BuildPausePanel(Transform parent, PauseView view, Dictionary<string, Sprite> sprites)
+        {
+            var safeFrame = new GameObject("PauseSafeBounds");
+            safeFrame.transform.SetParent(parent, false);
+            var safeRt = safeFrame.AddComponent<RectTransform>();
+            safeRt.anchorMin = new Vector2(0.20f, 0.09f);
+            safeRt.anchorMax = new Vector2(0.80f, 0.91f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var win = new GameObject("PauseWindow");
+            win.transform.SetParent(safeFrame.transform, false);
+            win.AddComponent<RectTransform>();
+            var arf = win.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            arf.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 900f / 1020f;
+
+            var winImg = win.AddComponent<UnityEngine.UI.Image>();
+            winImg.sprite = GetSprite(sprites, "Pause_Dialog_Exact");
+            winImg.preserveAspect = false;
+            winImg.color = Color.white;
+            winImg.raycastTarget = true;
+
+            var resumeBtn = CreatePauseMenuButton("ResumeButton", win.transform, 0.12f, 0.665f, 0.88f, 0.810f, GetSprite(sprites, "Pause_Btn_Resume_Exact"));
+            var settingsBtn = CreatePauseMenuButton("SettingsButton", win.transform, 0.12f, 0.505f, 0.88f, 0.650f, GetSprite(sprites, "Pause_Btn_Settings_Exact"));
+            var galaxyMapBtn = CreatePauseMenuButton("GalaxyMapButton", win.transform, 0.12f, 0.345f, 0.88f, 0.490f, GetSprite(sprites, "Pause_Btn_GalaxyMap_Exact"));
+            var mainMenuBtn = CreatePauseMenuButton("MainMenuButton", win.transform, 0.12f, 0.185f, 0.88f, 0.330f, GetSprite(sprites, "Pause_Btn_MainMenu_Exact"));
+
+            view.WireReferences(resumeBtn, settingsBtn, galaxyMapBtn, mainMenuBtn);
+        }
+
+        private static UnityEngine.UI.Button CreatePauseMenuButton(
+            string name, Transform parent,
+            float xMin, float yMin, float xMax, float yMax,
+            Sprite sprite)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(xMin, yMin);
+            rt.anchorMax = new Vector2(xMax, yMax);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.0f, 1.0f, 1.0f, 0.94f);
+            cb.pressedColor = new Color(0.80f, 0.86f, 0.92f, 1f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            return btn;
         }
 
         private static RectTransform SetNormalizedWindowBox(GameObject go, float x1, float y1, float x2, float y2)

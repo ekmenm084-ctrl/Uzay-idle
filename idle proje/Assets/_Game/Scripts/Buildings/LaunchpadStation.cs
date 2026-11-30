@@ -36,17 +36,29 @@ namespace AstroCore.Buildings
         private float loadTimer;
         private float flightTimer;
         private Vector3 rocketRestLocalPos;
+        private float pulseTimer;
 
+        public BuildingConfigSO Config => config;
         public RocketState CurrentState => state;
         public BigNumber LoadedCargoValue => loadedCargoValue;
         public int Level => level;
+
+        public float CargoFillRatio
+        {
+            get
+            {
+                double max = System.Math.Max(1d, MaxCargoValueCapacity.ToDouble());
+                return Mathf.Clamp01((float)(loadedCargoValue.ToDouble() / max));
+            }
+        }
 
         public BigNumber MaxCargoValueCapacity
         {
             get
             {
                 double baseCap = config != null ? config.GetCapacityAtLevel(level).ToDouble() : 100d;
-                return new BigNumber(baseCap * 10d);
+                double milestoneMult = BuildingConfigSO.GetMilestoneMultiplier(level);
+                return new BigNumber(baseCap * 10d * milestoneMult);
             }
         }
 
@@ -80,6 +92,7 @@ namespace AstroCore.Buildings
 
         private void Update()
         {
+            UpdateScalePulse();
             switch (state)
             {
                 case RocketState.Loading:
@@ -178,6 +191,64 @@ namespace AstroCore.Buildings
                 state = RocketState.Loading;
                 OnLaunchpadUpdated?.Invoke(this);
             }
+        }
+
+        public void SetLevel(int newLevel)
+        {
+            level = Mathf.Max(1, newLevel);
+            OnLaunchpadUpdated?.Invoke(this);
+        }
+
+        public bool ForceImmediateLaunch()
+        {
+            if (state != RocketState.Loading || loadedCargoValue <= BigNumber.Zero) return false;
+            BeginLaunch();
+            TriggerPulse();
+            return true;
+        }
+
+        public (int count, BigNumber cost, bool canAfford) GetUpgradeQuote(int requestedCount)
+        {
+            double baseCost = config != null ? config.baseUpgradeCost : 100d;
+            float growth = config != null ? config.costGrowthRate : 1.16f;
+            BigNumber balance = EconomyManager.Instance != null
+                ? EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits)
+                : BigNumber.Zero;
+
+            int count = requestedCount <= 0
+                ? Mathf.Max(1, CostCalculator.GetMaxAffordableCount(baseCost, growth, level, balance))
+                : requestedCount;
+
+            BigNumber cost = CostCalculator.GetBulkCost(baseCost, growth, level, count);
+            return (count, cost, balance >= cost);
+        }
+
+        public bool TryUpgrade(int requestedCount)
+        {
+            if (EconomyManager.Instance == null) return false;
+            var quote = GetUpgradeQuote(requestedCount);
+            if (!quote.canAfford || quote.count <= 0) return false;
+            if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, quote.cost)) return false;
+
+            level += quote.count;
+            TriggerPulse();
+            OnLaunchpadUpdated?.Invoke(this);
+            return true;
+        }
+
+        private void TriggerPulse()
+        {
+            pulseTimer = 0.22f;
+        }
+
+        private void UpdateScalePulse()
+        {
+            if (pulseTimer <= 0f) return;
+            pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);
+            float t = 1f - (pulseTimer / 0.22f);
+            float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.08f;
+            transform.localScale = new Vector3(s, 1f + Mathf.Sin(t * Mathf.PI) * 0.11f, s);
+            if (pulseTimer <= 0f) transform.localScale = Vector3.one;
         }
     }
 }

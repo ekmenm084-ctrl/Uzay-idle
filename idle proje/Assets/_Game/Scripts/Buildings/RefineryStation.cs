@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AstroCore.Core;
 using AstroCore.Data;
+using AstroCore.Economy;
 using AstroCore.Planets;
 using UnityEngine;
 
@@ -23,12 +24,25 @@ namespace AstroCore.Buildings
 
         private BigNumber processedValueBuffer = BigNumber.Zero;
         private double processAccumulator;
+        private float overchargeRemaining;
+        private float pulseTimer;
 
         public BuildingConfigSO Config => config;
         public int Level => level;
         public BigNumber ProcessedValueBuffer => processedValueBuffer;
-        public double ProcessRatePerSecond => config != null ? config.GetRateAtLevel(level) : 3d;
+        public bool IsOvercharged => overchargeRemaining > 0.01f;
+        public float OverchargeRemainingSeconds => overchargeRemaining;
+        public double ProcessRatePerSecond => (config != null ? config.GetRateAtLevel(level) : 3d) * (IsOvercharged ? 2.0d : 1.0d);
         public BigNumber MaxBufferCapacity => config != null ? config.GetCapacityAtLevel(level) : new BigNumber(50);
+
+        public float BufferFillRatio
+        {
+            get
+            {
+                double max = System.Math.Max(1d, MaxBufferCapacity.ToDouble() * 12d);
+                return Mathf.Clamp01((float)(processedValueBuffer.ToDouble() / max));
+            }
+        }
 
         public Vector3 DropPosition => droneDropPoint != null
             ? droneDropPoint.position
@@ -82,6 +96,12 @@ namespace AstroCore.Buildings
 
         private void Update()
         {
+            UpdateScalePulse();
+            if (overchargeRemaining > 0f)
+            {
+                overchargeRemaining = Mathf.Max(0f, overchargeRemaining - Time.deltaTime);
+            }
+
             if (config == null || rawQueue.Count == 0) return;
 
             processAccumulator += ProcessRatePerSecond * Time.deltaTime;
@@ -153,6 +173,57 @@ namespace AstroCore.Buildings
         {
             level = Mathf.Max(1, newLevel);
             OnRefineryUpdated?.Invoke(this);
+        }
+
+        public void ActivateOvercharge(float durationSeconds = 10f)
+        {
+            overchargeRemaining = Mathf.Max(overchargeRemaining, durationSeconds);
+            TriggerPulse();
+            OnRefineryUpdated?.Invoke(this);
+        }
+
+        public (int count, BigNumber cost, bool canAfford) GetUpgradeQuote(int requestedCount)
+        {
+            double baseCost = config != null ? config.baseUpgradeCost : 60d;
+            float growth = config != null ? config.costGrowthRate : 1.17f;
+            BigNumber balance = EconomyManager.Instance != null
+                ? EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits)
+                : BigNumber.Zero;
+
+            int count = requestedCount <= 0
+                ? Mathf.Max(1, CostCalculator.GetMaxAffordableCount(baseCost, growth, level, balance))
+                : requestedCount;
+
+            BigNumber cost = CostCalculator.GetBulkCost(baseCost, growth, level, count);
+            return (count, cost, balance >= cost);
+        }
+
+        public bool TryUpgrade(int requestedCount)
+        {
+            if (EconomyManager.Instance == null) return false;
+            var quote = GetUpgradeQuote(requestedCount);
+            if (!quote.canAfford || quote.count <= 0) return false;
+            if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, quote.cost)) return false;
+
+            level += quote.count;
+            TriggerPulse();
+            OnRefineryUpdated?.Invoke(this);
+            return true;
+        }
+
+        private void TriggerPulse()
+        {
+            pulseTimer = 0.22f;
+        }
+
+        private void UpdateScalePulse()
+        {
+            if (pulseTimer <= 0f) return;
+            pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);
+            float t = 1f - (pulseTimer / 0.22f);
+            float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.08f;
+            transform.localScale = new Vector3(s, 1f + Mathf.Sin(t * Mathf.PI) * 0.12f, s);
+            if (pulseTimer <= 0f) transform.localScale = Vector3.one;
         }
     }
 }

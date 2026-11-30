@@ -11,7 +11,8 @@ namespace AstroCore.UI
         DailyReward = 4,
         Settings = 5,
         Hangar = 6,
-        CharacterSelect = 7
+        CharacterSelect = 7,
+        Pause = 8
     }
 
     /// <summary>
@@ -30,9 +31,12 @@ namespace AstroCore.UI
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject hangarPanel;
         [SerializeField] private GameObject characterSelectPanel;
+        [SerializeField] private GameObject pausePanel;
 
         [Header("Başlangıç Modu")]
         [SerializeField] private UIScreenType initialScreen = UIScreenType.MainMenu;
+
+        private bool _returnToPauseFromSettings;
 
         public UIScreenType CurrentScreen { get; private set; }
         public UIScreenType PreviousScreen { get; private set; } = UIScreenType.MainMenu;
@@ -54,7 +58,11 @@ namespace AstroCore.UI
 
         private void OnDestroy()
         {
-            if (Instance == this) Instance = null;
+            if (Instance == this)
+            {
+                Time.timeScale = 1f;
+                Instance = null;
+            }
         }
 
         public void ConfigurePanels(
@@ -66,7 +74,8 @@ namespace AstroCore.UI
             GameObject settings,
             GameObject hangar,
             UIScreenType startScreen = UIScreenType.MainMenu,
-            GameObject characterSelect = null)
+            GameObject characterSelect = null,
+            GameObject pause = null)
         {
             mainMenuPanel = mainMenu;
             gameplayHudPanel = hud;
@@ -76,6 +85,7 @@ namespace AstroCore.UI
             settingsPanel = settings;
             hangarPanel = hangar;
             characterSelectPanel = characterSelect;
+            pausePanel = pause;
             initialScreen = startScreen;
             ShowScreen(startScreen);
         }
@@ -89,8 +99,25 @@ namespace AstroCore.UI
             }
             CurrentScreen = screen;
 
+            if (screen != UIScreenType.Settings && screen != UIScreenType.Pause)
+            {
+                _returnToPauseFromSettings = false;
+            }
+
+            if (screen == UIScreenType.MainMenu || screen == UIScreenType.GalaxyMap || screen == UIScreenType.CharacterSelect)
+            {
+                var camRig = FindAnyObjectByType<AstroCore.CameraInput.IsometricCameraRig>();
+                if (camRig != null && camRig.IsFirstPerson)
+                {
+                    camRig.SetFirstPerson(false);
+                }
+            }
+
+            bool shouldPauseTime = screen == UIScreenType.Pause || (screen == UIScreenType.Settings && _returnToPauseFromSettings);
+            Time.timeScale = shouldPauseTime ? 0f : 1f;
+
             bool isOverlay = IsModalOverlay(screen);
-            // Settings, DailyReward ve Hangar modal overlay olarak açıldığında arka plandaki ekran görünmeye devam etsin
+            // Settings, DailyReward, Hangar ve Pause modal overlay olarak açıldığında arka plandaki ekran görünmeye devam etsin
             SetActiveSafe(mainMenuPanel, screen == UIScreenType.MainMenu || (isOverlay && PreviousScreen == UIScreenType.MainMenu));
             SetActiveSafe(gameplayHudPanel, screen == UIScreenType.GameplayHUD || (isOverlay && PreviousScreen == UIScreenType.GameplayHUD));
             SetActiveSafe(galaxyMapPanel, screen == UIScreenType.GalaxyMap);
@@ -99,6 +126,25 @@ namespace AstroCore.UI
             SetActiveSafe(settingsPanel, screen == UIScreenType.Settings);
             SetActiveSafe(hangarPanel, screen == UIScreenType.Hangar);
             SetActiveSafe(characterSelectPanel, screen == UIScreenType.CharacterSelect);
+            SetActiveSafe(pausePanel, screen == UIScreenType.Pause);
+        }
+
+        public void OpenPause()
+        {
+            _returnToPauseFromSettings = false;
+            ShowScreen(UIScreenType.Pause);
+        }
+
+        public void ResumeFromPause()
+        {
+            _returnToPauseFromSettings = false;
+            ShowScreen(UIScreenType.GameplayHUD);
+        }
+
+        public void OpenSettingsFromPause()
+        {
+            _returnToPauseFromSettings = true;
+            ShowScreen(UIScreenType.Settings);
         }
 
         public void CloseSettings()
@@ -108,6 +154,12 @@ namespace AstroCore.UI
 
         public void CloseModalOverlay()
         {
+            if (_returnToPauseFromSettings)
+            {
+                _returnToPauseFromSettings = false;
+                ShowScreen(UIScreenType.Pause);
+                return;
+            }
             ShowScreen(IsModalOverlay(PreviousScreen) ? UIScreenType.MainMenu : PreviousScreen);
         }
 
@@ -117,7 +169,8 @@ namespace AstroCore.UI
                 || s == UIScreenType.DailyReward
                 || s == UIScreenType.Hangar
                 || s == UIScreenType.Shop
-                || s == UIScreenType.CharacterSelect;
+                || s == UIScreenType.CharacterSelect
+                || s == UIScreenType.Pause;
         }
 
         private static void SetActiveSafe(GameObject go, bool active)

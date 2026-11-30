@@ -881,9 +881,9 @@ namespace AstroCore.EditorTools
             wRt.anchorMin = new Vector2(0f, 0f);
             wRt.anchorMax = new Vector2(0f, 0f);
             wRt.pivot = new Vector2(0f, 0f);
-            // Alt yükseltme barının (y=20..170) hemen üstünde, sağdaki "Sonraki Gezegene Uç" (y=195) ile simetrik güvenli alanda durur
-            wRt.anchoredPosition = new Vector2(36f, 190f);
-            wRt.sizeDelta = new Vector2(220f, 284f);
+            // Sol-alt güvenli köşe konumlandırması (yalnızca 360° analog kontrol joysticki)
+            wRt.anchoredPosition = new Vector2(42f, 42f);
+            wRt.sizeDelta = new Vector2(212f, 212f);
 
             // 1. Dairesel 360° Hareket Kontrol Pad'i (212x212)
             var padGo = new GameObject("MovementPadButton");
@@ -941,46 +941,42 @@ namespace AstroCore.EditorTools
             knobShadow.effectColor = new Color(0.02f, 0.06f, 0.14f, 0.92f);
             knobShadow.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // 2. Üst Hızlı Koşu / Yürüyüş Modu Butonu ("MOD: KOŞU")
-            var sprintGo = new GameObject("SprintToggleButton");
-            sprintGo.transform.SetParent(widgetRoot.transform, false);
-            var spRt = sprintGo.AddComponent<RectTransform>();
-            spRt.anchorMin = new Vector2(0.5f, 1f);
-            spRt.anchorMax = new Vector2(0.5f, 1f);
-            spRt.pivot = new Vector2(0.5f, 1f);
-            spRt.anchoredPosition = new Vector2(0f, -4f);
-            spRt.sizeDelta = new Vector2(204f, 52f);
-
-            var sprintBg = sprintGo.AddComponent<UnityEngine.UI.Image>();
-            sprintBg.color = new Color(0.14f, 0.72f, 0.48f, 0.95f);
-            sprintBg.raycastTarget = true;
-
-            var sprintOutline = sprintGo.AddComponent<UnityEngine.UI.Outline>();
-            sprintOutline.effectColor = new Color(0.32f, 0.94f, 1.00f, 0.90f);
-            sprintOutline.effectDistance = new Vector2(2f, -2f);
-
-            var sprintBtn = sprintGo.AddComponent<UnityEngine.UI.Button>();
-            sprintBtn.targetGraphic = sprintBg;
-
-            var spLblGo = new GameObject("SprintLabel");
-            spLblGo.transform.SetParent(sprintGo.transform, false);
-            var slRt = spLblGo.AddComponent<RectTransform>();
-            slRt.anchorMin = Vector2.zero;
-            slRt.anchorMax = Vector2.one;
-            slRt.offsetMin = new Vector2(8f, 4f);
-            slRt.offsetMax = new Vector2(-8f, -4f);
-            var sprintTmp = spLblGo.AddComponent<TextMeshProUGUI>();
-            sprintTmp.text = "MOD: KOŞU";
-            sprintTmp.fontSize = 20f;
-            sprintTmp.fontStyle = FontStyles.Bold;
-            sprintTmp.color = Color.white;
-            sprintTmp.alignment = TextAlignmentOptions.Midline;
-            sprintTmp.raycastTarget = false;
-
             joystick.WireReferences(
                 padRt, knobRt, ringImg, knobImg,
                 upTxt, downTxt, leftTxt, rightTxt,
-                sprintBtn, sprintBg, sprintTmp, 60f);
+                null, null, null, 60f);
+
+            // 2. Joystick'in hemen sağ-üst çaprazında (45° radyal yay) 1. Şahıs / İzometrik Kamera Geçiş Butonu
+            Sprite camIsoSp = LoadOrImportUiSprite("Assets/_Game/Art/UI/HudExact/Hud_Btn_Camera_Iso.png");
+            Sprite camFpsSp = LoadOrImportUiSprite("Assets/_Game/Art/UI/HudExact/Hud_Btn_Camera_Fps.png");
+
+            var camBtnGo = new GameObject("CameraToggleButton");
+            camBtnGo.transform.SetParent(widgetRoot.transform, false);
+            var cbRt = camBtnGo.AddComponent<RectTransform>();
+            cbRt.anchorMin = new Vector2(0f, 0f);
+            cbRt.anchorMax = new Vector2(0f, 0f);
+            cbRt.pivot = new Vector2(0.5f, 0.5f);
+            cbRt.anchoredPosition = new Vector2(223f, 223f);
+            cbRt.sizeDelta = new Vector2(92f, 92f);
+
+            var camBtnImg = camBtnGo.AddComponent<UnityEngine.UI.Image>();
+            camBtnImg.sprite = camIsoSp;
+            camBtnImg.preserveAspect = true;
+            camBtnImg.color = Color.white;
+            camBtnImg.raycastTarget = true;
+
+            var camBtn = camBtnGo.AddComponent<UnityEngine.UI.Button>();
+            camBtn.targetGraphic = camBtnImg;
+            var camColors = camBtn.colors;
+            camColors.normalColor = Color.white;
+            camColors.highlightedColor = new Color(0.94f, 1.0f, 1.0f, 1f);
+            camColors.pressedColor = new Color(0.78f, 0.88f, 0.96f, 1f);
+            camColors.fadeDuration = 0.08f;
+            camBtn.colors = camColors;
+
+            var camToggleCtrl = camBtnGo.AddComponent<CameraViewToggleControl>();
+            var sceneCamRig = Object.FindAnyObjectByType<AstroCore.CameraInput.IsometricCameraRig>();
+            camToggleCtrl.WireReferences(camBtn, camBtnImg, camIsoSp, camFpsSp, sceneCamRig);
 
             EditorUtility.SetDirty(widgetRoot);
             return joystick;

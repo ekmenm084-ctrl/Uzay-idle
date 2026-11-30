@@ -61,7 +61,32 @@ namespace AstroCore.Data
             if (level >= 25) mult *= 2d;
             if (level >= 50) mult *= 2d;
             if (level >= 100) mult *= 2d;
+            if (level >= 150) mult *= 2d;
+            if (level >= 200) mult *= 2d;
             return mult;
+        }
+
+        public static void GetNextMilestoneInfo(int level, out int prevMilestone, out int nextMilestone, out float ratio)
+        {
+            int[] thresholds = { 1, 10, 25, 50, 100, 150, 200 };
+            int safe = Mathf.Max(1, level);
+            prevMilestone = 1;
+            nextMilestone = 200;
+
+            for (int i = 1; i < thresholds.Length; i++)
+            {
+                if (safe < thresholds[i])
+                {
+                    prevMilestone = thresholds[i - 1];
+                    nextMilestone = thresholds[i];
+                    ratio = Mathf.Clamp01((float)(safe - prevMilestone) / Mathf.Max(1, nextMilestone - prevMilestone));
+                    return;
+                }
+            }
+
+            prevMilestone = 200;
+            nextMilestone = 200;
+            ratio = 1f;
         }
     }
 }
