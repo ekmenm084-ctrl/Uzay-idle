@@ -49,6 +49,7 @@ namespace AstroCore.UI
         private RefineryStation refinery;
         private LaunchpadStation launchpad;
         private DroneHub droneHub;
+        private ColonyBaseController colonyBase;
 
         private Component activeTarget;
         private bool openedByManualClick;
@@ -233,8 +234,9 @@ namespace AstroCore.UI
             {
                 // Yakınlıkla açılan kart, karakter binadan uzaklaşınca otomatik kapanır
                 float exitDist = GetProximityRadius(activeTarget) + 0.65f;
-                float curDist = PlanarDistance(heroTransform.position, activeTarget.transform.position);
-                if (curDist > exitDist)
+                Vector3 refPos = activeTarget is ColonyBaseController cb ? cb.ConsoleWorldPosition : activeTarget.transform.position;
+                float curDist = PlanarDistance(heroTransform.position, refPos);
+                if (curDist > exitDist || (activeTarget is ColonyBaseController cbOut && !cbOut.IsHeroInsideBase))
                 {
                     activeTarget = null;
                     if (cardRoot != null) cardRoot.SetActive(false);
@@ -257,10 +259,28 @@ namespace AstroCore.UI
                 }
             }
 
-            if (refinery != null)
+            if (colonyBase != null)
             {
-                float d = PlanarDistance(heroPos, refinery.transform.position);
-                if (d <= 3.65f && d < bestDist) { bestDist = d; best = refinery; }
+                // Ana Üs konsolu yalnızca üssün içindeyken hologram konsola yaklaşıldığında açılır
+                if (colonyBase.IsHeroInsideBase)
+                {
+                    float dCons = PlanarDistance(heroPos, colonyBase.ConsoleWorldPosition);
+                    if (dCons <= 1.85f && dCons < bestDist) { bestDist = dCons; best = colonyBase; }
+                }
+            }
+            else
+            {
+                if (refinery != null)
+                {
+                    float d = PlanarDistance(heroPos, refinery.transform.position);
+                    if (d <= 3.65f && d < bestDist) { bestDist = d; best = refinery; }
+                }
+
+                if (droneHub != null)
+                {
+                    float d = PlanarDistance(heroPos, droneHub.transform.position);
+                    if (d <= 2.15f && d < bestDist) { bestDist = d; best = droneHub; }
+                }
             }
 
             if (launchpad != null)
@@ -269,17 +289,12 @@ namespace AstroCore.UI
                 if (d <= 3.65f && d < bestDist) { bestDist = d; best = launchpad; }
             }
 
-            if (droneHub != null)
-            {
-                float d = PlanarDistance(heroPos, droneHub.transform.position);
-                if (d <= 2.15f && d < bestDist) { bestDist = d; best = droneHub; }
-            }
-
             return best;
         }
 
-        private static float GetProximityRadius(Component c)
+        private float GetProximityRadius(Component c)
         {
+            if (c is ColonyBaseController) return 1.85f;
             if (c is DroneHub) return 2.15f;
             if (c is MiningStation) return 3.45f;
             return 3.65f;
@@ -296,6 +311,7 @@ namespace AstroCore.UI
         {
             while (t != null)
             {
+                if (t.TryGetComponent<ColonyBaseController>(out var cb)) return cb;
                 if (t.TryGetComponent<MiningStation>(out var m)) return m;
                 if (t.TryGetComponent<RefineryStation>(out var r)) return r;
                 if (t.TryGetComponent<LaunchpadStation>(out var l)) return l;
@@ -309,7 +325,29 @@ namespace AstroCore.UI
         {
             if (activeTarget == null) return;
 
-            if (activeTarget is MiningStation mine)
+            if (activeTarget is ColonyBaseController baseCtrl)
+            {
+                if (titleText != null) titleText.text = $"ANA ÜS & 4 CAM SİLO DEPOSU  ·  LV.{baseCtrl.SiloStorageLevel}";
+                if (statsText != null) statsText.text = $"Silo Deposu: <color=#58F5FF>{baseCtrl.StoredBaseOre:0} / {baseCtrl.MaxBaseSiloOre:0}</color>   |   Çantadaki Cevher: <color=#FFE066>{baseCtrl.CarriedPlayerOre:0} / {baseCtrl.MaxPlayerCarryOre:0}</color>";
+
+                UpdateMilestoneBar(baseCtrl.SiloStorageLevel);
+                var q = baseCtrl.GetSiloUpgradeQuote(buyMode);
+                SetPrimaryButton($"▲ SİLO KAPASİTE (+{q.count})\n{q.cost.ToShortString()} Kredi", q.canAfford);
+
+                if (baseCtrl.CarriedPlayerOre >= 1d)
+                {
+                    SetSecondaryButton($">> ÇANTAYI DEPOLA\n(+{baseCtrl.CarriedPlayerOre:0} Cevher)", true);
+                }
+                else if (baseCtrl.StoredBaseOre >= 5d)
+                {
+                    SetSecondaryButton($">> SİLOYU İŞLE & SAT\n(+{(baseCtrl.StoredBaseOre * 14d):0} Kredi)", true);
+                }
+                else
+                {
+                    SetSecondaryButton(">> DRONE HANGARINI\nDETAYLI AÇ", true);
+                }
+            }
+            else if (activeTarget is MiningStation mine)
             {
                 string resName = mine.Resource != null ? mine.Resource.displayName : "Kristal Madeni";
                 if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  LV.{mine.Level}";
@@ -402,7 +440,11 @@ namespace AstroCore.UI
         private void OnPrimaryClicked()
         {
             bool upgraded = false;
-            if (activeTarget is MiningStation mine)
+            if (activeTarget is ColonyBaseController baseCtrl)
+            {
+                upgraded = baseCtrl.TryUpgradeSilos(buyMode);
+            }
+            else if (activeTarget is MiningStation mine)
             {
                 upgraded = mine.TryUpgrade(buyMode);
             }
@@ -428,7 +470,24 @@ namespace AstroCore.UI
 
         private void OnSecondaryClicked()
         {
-            if (activeTarget is MiningStation mine)
+            if (activeTarget is ColonyBaseController baseCtrl)
+            {
+                if (baseCtrl.CarriedPlayerOre >= 1d)
+                {
+                    baseCtrl.DepositAllCarriedOreNow();
+                    RefreshCardUI();
+                }
+                else if (baseCtrl.StoredBaseOre >= 5d)
+                {
+                    baseCtrl.SellAndProcessStoredSiloOre();
+                    RefreshCardUI();
+                }
+                else
+                {
+                    UIManager.Instance?.ShowScreen(UIScreenType.Hangar);
+                }
+            }
+            else if (activeTarget is MiningStation mine)
             {
                 mine.ActivateOvercharge(10f);
                 RefreshCardUI();
@@ -488,6 +547,7 @@ namespace AstroCore.UI
             refinery = FindAnyObjectByType<RefineryStation>();
             launchpad = FindAnyObjectByType<LaunchpadStation>();
             droneHub = FindAnyObjectByType<DroneHub>();
+            colonyBase = FindAnyObjectByType<ColonyBaseController>();
         }
     }
 }

@@ -112,16 +112,17 @@ namespace AstroCore.EditorTools
                 }
             }
 
-            // 1. Koloni Üssü Üzerinde Seçili 3D Karakterin Doğacağı Nokta
-            DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
-            Transform spawnParent = hub != null ? hub.transform : coreRoot.transform;
-            Transform existingSpawn = spawnParent.Find("ColonyHeroSpawnPoint");
-            if (existingSpawn != null) Object.DestroyImmediate(existingSpawn.gameObject);
+            // 1. Koloni Üssü Önünde Seçili 3D Karakterin Doğacağı Nokta (Resim 2'deki ön avlu konumu!)
+            GameObject colonyBuildingsRoot = GameObject.Find("--- COLONY BUILDINGS & DRONES ---");
+            Transform spawnParent = colonyBuildingsRoot != null ? colonyBuildingsRoot.transform : coreRoot.transform;
+
+            GameObject oldAnywhere = GameObject.Find("ColonyHeroSpawnPoint");
+            if (oldAnywhere != null) Object.DestroyImmediate(oldAnywhere);
 
             var spawnGo = new GameObject("ColonyHeroSpawnPoint");
             spawnGo.transform.SetParent(spawnParent, false);
-            spawnGo.transform.localPosition = new Vector3(-2.35f, 0.02f, -1.65f);
-            spawnGo.transform.localRotation = Quaternion.Euler(0f, -20f, 0f);
+            spawnGo.transform.position = new Vector3(1.18f, 0.02f, -2.38f);
+            spawnGo.transform.rotation = Quaternion.Euler(0f, -25f, 0f);
 
             var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
             locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());

@@ -244,7 +244,9 @@ namespace AstroCore.Drones
         {
             if (visualRoot == null) return;
             float yOffset = Mathf.Sin((Time.time * hoverBobFrequency) + bobPhaseOffset) * hoverBobAmplitude;
-            visualRoot.localPosition = new Vector3(0f, yOffset, 0f);
+            float landingOffset = currentState == DroneState.Unloading ? -0.36f : 0f;
+            Vector3 targetLocal = new Vector3(0f, yOffset * (currentState == DroneState.Unloading ? 0.25f : 1f) + landingOffset, 0f);
+            visualRoot.localPosition = Vector3.Lerp(visualRoot.localPosition, targetLocal, Time.deltaTime * 8f);
         }
 
         private void SpinRotors()

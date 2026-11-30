@@ -15,20 +15,30 @@ namespace AstroCore.Characters
         [SerializeField] private float runSpeed = 6.4f;
         [SerializeField] private float rotationSharpness = 14f;
         [SerializeField] private float firstPersonTurnSpeed = 112f;
-        [SerializeField] private float planetWalkableRadius = 12.6f;
+        [SerializeField] private float planetWalkableRadius = 15.2f;
         [SerializeField] private bool followWithCamera = true;
 
         [Header("Referanslar")]
         [SerializeField] private IsometricCameraRig cameraRig;
 
-        // Koloni binalarının dairesel çarpışma izleri (x, z, yarıçap) — karakter içlerinden geçmez, doğal kayar
+        // Dairesel engeller (x, z, yarıçap): Merkez 4'lü Cam Silo, Kavisli Konsol ve Dış İstasyonlar
         private static readonly Vector3[] BuildingObstacles =
         {
-            new Vector3( 0.00f,  1.35f, 0.82f), // HubCommandArch
-            new Vector3(-4.20f,  3.60f, 1.95f), // RefineryStation_Main
-            new Vector3( 4.50f,  3.60f, 1.95f), // LaunchpadStation_Main
-            new Vector3(-6.20f, -4.50f, 1.55f), // MiningStation_01_Copper
-            new Vector3( 6.20f, -4.50f, 1.55f), // MiningStation_02_Iron
+            new Vector3(-0.32f,  2.12f, 1.58f), // İç Mekan Merkez 4'lü Cam Silo Kümesi
+            new Vector3( 1.85f,  0.00f, 0.65f), // İç Mekan Kavisli Hologram Konsol Masası
+            new Vector3(-8.40f,  3.60f, 1.95f), // LaunchpadStation_Main
+            new Vector3(-7.60f, -5.40f, 1.55f), // MiningStation_01_Copper
+            new Vector3( 7.40f, -5.60f, 1.55f), // MiningStation_02_Iron
+        };
+
+        // Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -1.32 .. +0.92) yürüyerek geçiş için AÇIKTIR!
+        private static readonly Vector4[] BaseWallSegments =
+        {
+            new Vector4(-3.85f,  5.02f,  3.85f,  5.02f), // Kuzey Arka Duvar
+            new Vector4( 3.82f, -1.12f,  3.82f,  5.02f), // Doğu Yan Duvar
+            new Vector4(-3.82f, -1.12f, -3.82f,  5.02f), // Batı Yan Duvar
+            new Vector4(-3.85f, -1.12f, -1.32f, -1.12f), // Güney Duvar Sol Kanat (Kapı Solu)
+            new Vector4( 0.92f, -1.12f,  3.85f, -1.12f), // Güney Duvar Sağ Kanat (Kapı Sağı)
         };
 
         private CharacterRigController cachedRig;
@@ -221,7 +231,29 @@ namespace AstroCore.Characters
                 xz = xz / distFromCenter * planetWalkableRadius;
             }
 
-            const float heroRadius = 0.42f;
+            const float heroRadius = 0.38f;
+
+            // Üs duvar segmentleri (Ön kapı boşluğundan içeri rahatça girilir, duvarların içinden geçilmez)
+            const float wallHalfThickness = 0.22f;
+            for (int w = 0; w < BaseWallSegments.Length; w++)
+            {
+                Vector4 seg = BaseWallSegments[w];
+                Vector2 a = new Vector2(seg.x, seg.y);
+                Vector2 b = new Vector2(seg.z, seg.w);
+                Vector2 ab = b - a;
+                float lenSq = ab.sqrMagnitude;
+                float t = lenSq > 1e-5f ? Mathf.Clamp01(Vector2.Dot(xz - a, ab) / lenSq) : 0f;
+                Vector2 closest = a + ab * t;
+                Vector2 diff = xz - closest;
+                float d = diff.magnitude;
+                float minD = heroRadius + wallHalfThickness;
+                if (d < minD)
+                {
+                    Vector2 push = d > 1e-4f ? (diff / d) : Vector2.down;
+                    xz = closest + push * minD;
+                }
+            }
+
             for (int i = 0; i < BuildingObstacles.Length; i++)
             {
                 Vector3 obs = BuildingObstacles[i];
@@ -241,10 +273,13 @@ namespace AstroCore.Characters
 
         private static float SampleColonyGroundHeight(float x, float z)
         {
-            float r = Mathf.Sqrt(x * x + z * z);
-            float ringBlend = 1f - Mathf.SmoothStep(1.55f, 1.85f, r);
-            float padBlend = 1f - Mathf.SmoothStep(2.55f, 2.90f, r);
-            return 0.02f + padBlend * 0.11f + ringBlend * 0.11f;
+            // Üs iç zemini (x: -3.8..+3.8, z: -1.1..+5.0 -> y = 0.18f), kapı önünde yumuşak rampa
+            if (x >= -3.82f && x <= 3.82f && z >= -1.65f && z <= 5.05f)
+            {
+                float ramp = Mathf.SmoothStep(-1.65f, -1.05f, z);
+                return Mathf.Lerp(0.02f, 0.18f, ramp);
+            }
+            return 0.02f;
         }
 
         private void SnapToSurface()

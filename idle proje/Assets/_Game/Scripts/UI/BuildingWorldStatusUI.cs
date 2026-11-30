@@ -26,6 +26,7 @@ namespace AstroCore.UI
         [SerializeField] private RefineryStation refineryStation;
         [SerializeField] private LaunchpadStation launchpadStation;
         [SerializeField] private DroneHub droneHub;
+        [SerializeField] private ColonyBaseController colonyBase;
         [SerializeField] private string customDisplayTitle;
 
         private Camera mainCam;
@@ -57,6 +58,12 @@ namespace AstroCore.UI
             bool visible = UIManager.Instance == null
                 || UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD
                 || UIManager.Instance.CurrentScreen == UIScreenType.Pause;
+
+            // Oyuncu ana üssün içine girdiğinde üst çatı etiketi gizlenir ki Resim 3 kesit görüntüsü tertemiz kalsın
+            if (visible && colonyBase != null && colonyBase.IsHeroInsideBase)
+            {
+                visible = false;
+            }
 
             if (worldCanvas != null && worldCanvas.enabled != visible)
             {
@@ -142,6 +149,18 @@ namespace AstroCore.UI
                     if (statusText != null) statusText.text = $"Kargo: {launchpadStation.LoadedCargoValue.ToShortString()} / {launchpadStation.MaxCargoValueCapacity.ToShortString()}";
                 }
             }
+            else if (colonyBase != null)
+            {
+                if (headerText != null) headerText.text = $"Ana Üs & Silolar · Lv.{colonyBase.SiloStorageLevel}";
+                fill = colonyBase.SiloFillRatio;
+                barCol = new Color(0.24f, 0.96f, 0.88f, 1f);
+                if (statusText != null)
+                {
+                    statusText.text = colonyBase.CarriedPlayerOre >= 0.5d
+                        ? $"Silo: {colonyBase.StoredBaseOre:0}/{colonyBase.MaxBaseSiloOre:0} · Çanta: {colonyBase.CarriedPlayerOre:0}"
+                        : $"4 Cam Silo Deposu: {colonyBase.StoredBaseOre:0} / {colonyBase.MaxBaseSiloOre:0}";
+                }
+            }
             else if (droneHub != null)
             {
                 int droneLvl = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetLevel(UpgradeCategory.DroneHangar) : 1;
@@ -169,6 +188,7 @@ namespace AstroCore.UI
             if (refineryStation == null) refineryStation = p.GetComponent<RefineryStation>();
             if (launchpadStation == null) launchpadStation = p.GetComponent<LaunchpadStation>();
             if (droneHub == null) droneHub = p.GetComponent<DroneHub>();
+            if (colonyBase == null) colonyBase = p.GetComponent<ColonyBaseController>();
         }
     }
 }
