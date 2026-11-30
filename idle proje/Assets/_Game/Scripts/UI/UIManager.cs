@@ -37,6 +37,7 @@ namespace AstroCore.UI
         [SerializeField] private UIScreenType initialScreen = UIScreenType.MainMenu;
 
         private bool _returnToPauseFromSettings;
+        private bool _returnToPauseFromGalaxyMap;
 
         public UIScreenType CurrentScreen { get; private set; }
         public UIScreenType PreviousScreen { get; private set; } = UIScreenType.MainMenu;
@@ -92,12 +93,22 @@ namespace AstroCore.UI
 
         public void ShowScreen(UIScreenType screen)
         {
+            bool fromPauseToMap = CurrentScreen == UIScreenType.Pause && screen == UIScreenType.GalaxyMap;
             bool wasOverlay = IsModalOverlay(CurrentScreen);
             if (CurrentScreen != screen && !wasOverlay)
             {
                 PreviousScreen = CurrentScreen;
             }
             CurrentScreen = screen;
+
+            if (fromPauseToMap)
+            {
+                _returnToPauseFromGalaxyMap = true;
+            }
+            else if (screen != UIScreenType.GalaxyMap && screen != UIScreenType.Pause)
+            {
+                _returnToPauseFromGalaxyMap = false;
+            }
 
             if (screen != UIScreenType.Settings && screen != UIScreenType.Pause)
             {
@@ -161,6 +172,36 @@ namespace AstroCore.UI
                 return;
             }
             ShowScreen(IsModalOverlay(PreviousScreen) ? UIScreenType.MainMenu : PreviousScreen);
+        }
+
+        /// <summary>
+        /// Tüm alt menülerdeki "GERİ DÖN" butonları için ortak güvenli geri dönüş yönlendiricisi.
+        /// </summary>
+        public void NavigateBack()
+        {
+            if (CurrentScreen == UIScreenType.MainMenu || CurrentScreen == UIScreenType.GameplayHUD)
+                return;
+
+            if (CurrentScreen == UIScreenType.Pause)
+            {
+                ResumeFromPause();
+                return;
+            }
+
+            if (CurrentScreen == UIScreenType.GalaxyMap)
+            {
+                if (_returnToPauseFromGalaxyMap)
+                {
+                    _returnToPauseFromGalaxyMap = false;
+                    ShowScreen(UIScreenType.Pause);
+                    return;
+                }
+                UIScreenType target = (PreviousScreen == UIScreenType.GameplayHUD) ? UIScreenType.GameplayHUD : UIScreenType.MainMenu;
+                ShowScreen(target);
+                return;
+            }
+
+            CloseModalOverlay();
         }
 
         private static bool IsModalOverlay(UIScreenType s)

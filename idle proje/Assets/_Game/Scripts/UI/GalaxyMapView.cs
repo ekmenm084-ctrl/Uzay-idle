@@ -141,7 +141,7 @@ namespace AstroCore.UI
             {
                 prev = UIScreenType.MainMenu;
             }
-            UIManager.Instance.ShowScreen(prev);
+            UIManager.Instance.NavigateBack();
         }
 
         private void OnProgressChanged(PlanetProgressChangedEvent evt) => RefreshCards();

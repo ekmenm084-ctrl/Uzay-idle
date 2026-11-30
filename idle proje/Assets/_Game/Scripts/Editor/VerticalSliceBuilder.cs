@@ -439,6 +439,19 @@ namespace AstroCore.EditorTools
             var pauseView = pausePanel.AddComponent<PauseView>();
             BuildPausePanel(pausePanel.transform, pauseView, sprites);
 
+            // Tüm alt menülere (Galaksi Haritası, Hangar, Mağaza, Günlük Ödül, Ayarlar, Karakter Seç, Pause) ortak görünür "GERİ DÖN" butonu ekle
+            Sprite backBtnSprite = GetSprite(sprites, "Hud_Btn_Back_Exact");
+            AttachUniversalMenuBackButton(mapPanel.transform, backBtnSprite);
+            AttachUniversalMenuBackButton(hangarPanel.transform, backBtnSprite);
+            AttachUniversalMenuBackButton(shopPanel.transform, backBtnSprite);
+            AttachUniversalMenuBackButton(dailyPanel.transform, backBtnSprite);
+            AttachUniversalMenuBackButton(settingsPanel.transform, backBtnSprite);
+            if (charSelectPanel != null)
+            {
+                AttachUniversalMenuBackButton(charSelectPanel.transform, backBtnSprite);
+            }
+            AttachUniversalMenuBackButton(pausePanel.transform, backBtnSprite);
+
             // Oyun Ana Menü ile başlar!
             uiMgr.ConfigurePanels(menuPanel, hudPanel, mapPanel, shopPanel, dailyPanel, settingsPanel, hangarPanel, UIScreenType.MainMenu, charSelectPanel, pausePanel);
             EditorUtility.SetDirty(canvasGo);
@@ -1434,6 +1447,41 @@ namespace AstroCore.EditorTools
             cb.pressedColor = new Color(0.76f, 0.86f, 0.94f, 1f);
             cb.fadeDuration = 0.08f;
             btn.colors = cb;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Button AttachUniversalMenuBackButton(Transform menuPanel, Sprite backSprite)
+        {
+            if (menuPanel == null) return null;
+
+            Transform existing = menuPanel.Find("UniversalBackButton");
+            if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+            var go = new GameObject("UniversalBackButton");
+            go.transform.SetParent(menuPanel, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(24f, -18f);
+            rt.sizeDelta = new Vector2(204f, 72f);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = backSprite;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.99f, 1f, 1f);
+            cb.pressedColor = new Color(0.76f, 0.86f, 0.94f, 1f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            go.AddComponent<MenuBackNavigationButton>();
             return btn;
         }
 

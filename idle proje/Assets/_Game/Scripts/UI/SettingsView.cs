@@ -1,6 +1,7 @@
 using AstroCore.SaveSystem;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace AstroCore.UI
 {
@@ -68,6 +69,14 @@ namespace AstroCore.UI
         private void OnEnable()
         {
             RefreshUI();
+        }
+
+        private void Update()
+        {
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                UIManager.Instance?.NavigateBack();
+            }
         }
 
         public void WireExactReferences(
