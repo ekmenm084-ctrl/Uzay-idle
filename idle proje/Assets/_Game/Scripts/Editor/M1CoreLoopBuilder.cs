@@ -108,6 +108,34 @@ namespace AstroCore.EditorTools
             return asset;
         }
 
+        public static string RefreshPrefabsAndDroneConfig()
+        {
+            DroneConfigSO droneCfg = CreateOrUpdateDroneConfig(DroneConfigPath, "harvester_mk1", "Toplayıcı Drone Mk1");
+
+            Material matHullPrimary = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Mat_Hull_Ceramic.mat");
+            Material matHullSecondary = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Mat_Hull_Slate.mat");
+            Material matDroneAmber = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Mat_Drone_Amber.mat");
+            Material matCrystalGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Mat_Crystal_CyanGlow.mat");
+            Material matTerrainRim = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Mat_Terrain_CraterRim.mat");
+
+            BuildMiningStationPrefab(matHullPrimary, matHullSecondary, matDroneAmber, matCrystalGlow, matTerrainRim);
+            BuildRefineryPrefab(matHullPrimary, matHullSecondary, matCrystalGlow);
+            BuildLaunchpadPrefab(matHullPrimary, matHullSecondary, matDroneAmber, matCrystalGlow);
+            GameObject dronePrefab = BuildDronePrefab(matHullPrimary, matHullSecondary, matDroneAmber, matCrystalGlow);
+
+            DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
+            if (hub != null && dronePrefab != null)
+            {
+                var hSo = new SerializedObject(hub);
+                hSo.FindProperty("defaultDroneConfig").objectReferenceValue = droneCfg;
+                hSo.FindProperty("dronePrefab").objectReferenceValue = dronePrefab.GetComponent<DroneController>();
+                hSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(hub);
+            }
+
+            return "M1_PREFABS_REFRESHED";
+        }
+
         private static DroneConfigSO CreateOrUpdateDroneConfig(string path, string id, string displayName)
         {
             var asset = AssetDatabase.LoadAssetAtPath<DroneConfigSO>(path);
@@ -119,8 +147,8 @@ namespace AstroCore.EditorTools
 
             asset.droneId = id;
             asset.displayName = displayName;
-            asset.baseMoveSpeed = 7.0f;
-            asset.flightAltitude = 2.4f;
+            asset.baseMoveSpeed = 7.0f * ColonyWorldVisualBuilder.StructureScale;
+            asset.flightAltitude = 2.4f * ColonyWorldVisualBuilder.StructureScale;
             asset.harvestDuration = 0.9f;
             asset.unloadDuration = 0.5f;
             asset.baseCarryCapacity = 10d;
@@ -131,6 +159,7 @@ namespace AstroCore.EditorTools
         private static GameObject BuildMiningStationPrefab(Material hullPrimary, Material hullSecondary, Material accent, Material crystal, Material rock)
         {
             var root = new GameObject("MiningStation");
+            root.transform.localScale = Vector3.one * ColonyWorldVisualBuilder.StructureScale;
             root.AddComponent<MiningStation>();
 
             // Dairesel ışıklı platform + kaya tabanı
@@ -162,6 +191,7 @@ namespace AstroCore.EditorTools
         private static GameObject BuildRefineryPrefab(Material hullPrimary, Material hullSecondary, Material crystal)
         {
             var root = new GameObject("RefineryStation");
+            root.transform.localScale = Vector3.one * ColonyWorldVisualBuilder.StructureScale;
             root.AddComponent<RefineryStation>();
 
             CreateBlock("BasePad", PrimitiveType.Cylinder, root.transform, new Vector3(0f, 0.12f, 0f), Quaternion.identity, new Vector3(3.8f, 0.12f, 3.8f), hullSecondary);
@@ -186,6 +216,7 @@ namespace AstroCore.EditorTools
         private static GameObject BuildLaunchpadPrefab(Material hullPrimary, Material hullSecondary, Material accent, Material crystal)
         {
             var root = new GameObject("LaunchpadStation");
+            root.transform.localScale = Vector3.one * ColonyWorldVisualBuilder.StructureScale;
             root.AddComponent<LaunchpadStation>();
 
             CreateBlock("LaunchBase", PrimitiveType.Cylinder, root.transform, new Vector3(0f, 0.12f, 0f), Quaternion.identity, new Vector3(3.8f, 0.12f, 3.8f), hullSecondary);
@@ -212,6 +243,7 @@ namespace AstroCore.EditorTools
         private static GameObject BuildDronePrefab(Material hullPrimary, Material hullSecondary, Material accent, Material crystal)
         {
             var root = new GameObject("HarvesterDrone");
+            root.transform.localScale = Vector3.one * ColonyWorldVisualBuilder.StructureScale;
             root.AddComponent<DroneController>();
 
             var visualRoot = new GameObject("VisualRoot");
@@ -317,54 +349,62 @@ namespace AstroCore.EditorTools
 
             var colonyRoot = new GameObject("--- COLONY BUILDINGS & DRONES ---");
 
+            float s = ColonyWorldVisualBuilder.StructureScale;
+
             // 1. Drone Hub (Merkez Platformun Üzerinde)
             var hubGo = new GameObject("DroneHub");
             hubGo.transform.SetParent(colonyRoot.transform, false);
             hubGo.transform.position = Vector3.zero;
+            hubGo.transform.localScale = Vector3.one * s;
             DroneHub hub = hubGo.AddComponent<DroneHub>();
 
             // 2. Rafineri (Sol Üst)
             var refineryGo = (GameObject)PrefabUtility.InstantiatePrefab(refineryPrefab, colonyRoot.transform);
             refineryGo.name = "RefineryStation_Main";
-            refineryGo.transform.position = new Vector3(-4.2f, 0f, 3.6f);
+            refineryGo.transform.position = new Vector3(-4.2f, 0f, 3.6f) * s;
+            refineryGo.transform.localScale = Vector3.one * s;
             RefineryStation refinery = refineryGo.GetComponent<RefineryStation>();
             AssignRefineryReferences(refinery, refineryCfg, refineryGo.transform.Find("DroneDropPoint"));
 
             // 3. Kargo Roketi Rampası (Sağ Üst)
             var launchpadGo = (GameObject)PrefabUtility.InstantiatePrefab(launchpadPrefab, colonyRoot.transform);
             launchpadGo.name = "LaunchpadStation_Main";
-            launchpadGo.transform.position = new Vector3(4.5f, 0f, 3.6f);
+            launchpadGo.transform.position = new Vector3(4.5f, 0f, 3.6f) * s;
+            launchpadGo.transform.localScale = Vector3.one * s;
             LaunchpadStation launchpad = launchpadGo.GetComponent<LaunchpadStation>();
             AssignLaunchpadReferences(launchpad, launchpadCfg, refinery, launchpadGo.transform.Find("CargoRocket"));
 
             // 4. Maden Kuyuları (Bakır ve Demir Damarları)
             var mine1Go = (GameObject)PrefabUtility.InstantiatePrefab(miningPrefab, colonyRoot.transform);
             mine1Go.name = "MiningStation_01_Copper";
-            mine1Go.transform.position = new Vector3(-6.2f, 0f, -4.5f);
+            mine1Go.transform.position = new Vector3(-6.2f, 0f, -4.5f) * s;
+            mine1Go.transform.localScale = Vector3.one * s;
             MiningStation mine1 = mine1Go.GetComponent<MiningStation>();
             AssignMiningReferences(mine1, miningCfg, copper, mine1Go.transform.Find("DroneHoverPoint"), 1, true);
 
             var mine2Go = (GameObject)PrefabUtility.InstantiatePrefab(miningPrefab, colonyRoot.transform);
             mine2Go.name = "MiningStation_02_Iron";
-            mine2Go.transform.position = new Vector3(6.2f, 0f, -4.5f);
+            mine2Go.transform.position = new Vector3(6.2f, 0f, -4.5f) * s;
+            mine2Go.transform.localScale = Vector3.one * s;
             MiningStation mine2 = mine2Go.GetComponent<MiningStation>();
             AssignMiningReferences(mine2, miningCfg, iron, mine2Go.transform.Find("DroneHoverPoint"), 1, true);
 
             // 5. Başlangıç Otonom Drone Filosu (2 Drone)
             var drones = new List<DroneController>();
-            Vector3[] spawnPositions = { new Vector3(-1.2f, 2.4f, 0.5f), new Vector3(1.2f, 2.4f, -0.5f) };
+            Vector3[] spawnPositions = { new Vector3(-1.2f, 2.4f, 0.5f) * s, new Vector3(1.2f, 2.4f, -0.5f) * s };
             for (int i = 0; i < spawnPositions.Length; i++)
             {
                 var droneGo = (GameObject)PrefabUtility.InstantiatePrefab(dronePrefab, colonyRoot.transform);
                 droneGo.name = $"HarvesterDrone_{i + 1:00}";
                 droneGo.transform.position = spawnPositions[i];
+                droneGo.transform.localScale = Vector3.one * s;
                 DroneController controller = droneGo.GetComponent<DroneController>();
                 AssignDroneReferences(controller, droneCfg, droneGo.transform);
                 drones.Add(controller);
             }
 
             // 6. DroneHub Bağlantıları
-            hub.Configure(droneCfg, refinery, new[] { mine1, mine2 }, drones);
+            hub.Configure(droneCfg, refinery, new[] { mine1, mine2 }, drones, dronePrefab.GetComponent<DroneController>());
             EditorUtility.SetDirty(hub);
         }
 

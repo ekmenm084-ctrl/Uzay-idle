@@ -37,6 +37,7 @@ namespace AstroCore.Buildings
         private float flightTimer;
         private Vector3 rocketRestLocalPos;
         private float pulseTimer;
+        private Vector3 restLocalScale = Vector3.one;
 
         public BuildingConfigSO Config => config;
         public RocketState CurrentState => state;
@@ -66,6 +67,10 @@ namespace AstroCore.Buildings
 
         private void Awake()
         {
+            if (transform.localScale.sqrMagnitude > 0.001f)
+            {
+                restLocalScale = transform.localScale;
+            }
             if (rocketTransform != null)
             {
                 rocketRestLocalPos = rocketTransform.localPosition;
@@ -247,8 +252,9 @@ namespace AstroCore.Buildings
             pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);
             float t = 1f - (pulseTimer / 0.22f);
             float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.08f;
-            transform.localScale = new Vector3(s, 1f + Mathf.Sin(t * Mathf.PI) * 0.11f, s);
-            if (pulseTimer <= 0f) transform.localScale = Vector3.one;
+            float sy = 1f + Mathf.Sin(t * Mathf.PI) * 0.11f;
+            transform.localScale = new Vector3(restLocalScale.x * s, restLocalScale.y * sy, restLocalScale.z * s);
+            if (pulseTimer <= 0f) transform.localScale = restLocalScale;
         }
     }
 }

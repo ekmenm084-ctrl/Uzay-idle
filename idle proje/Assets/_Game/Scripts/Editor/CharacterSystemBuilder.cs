@@ -112,7 +112,7 @@ namespace AstroCore.EditorTools
                 }
             }
 
-            // 1. Koloni Üssü Önünde Seçili 3D Karakterin Doğacağı Nokta (Resim 2'deki ön avlu konumu!)
+            // 1. 5x Koloni Üssü Önündeki Giriş Platformunun Hemen Önünde Seçili 3D Karakterin (1x Boyutunda) Doğacağı Nokta!
             GameObject colonyBuildingsRoot = GameObject.Find("--- COLONY BUILDINGS & DRONES ---");
             Transform spawnParent = colonyBuildingsRoot != null ? colonyBuildingsRoot.transform : coreRoot.transform;
 
@@ -121,7 +121,7 @@ namespace AstroCore.EditorTools
 
             var spawnGo = new GameObject("ColonyHeroSpawnPoint");
             spawnGo.transform.SetParent(spawnParent, false);
-            spawnGo.transform.position = new Vector3(0.45f, 0.02f, -2.25f);
+            spawnGo.transform.position = new Vector3(2.25f, 0.02f, -13.5f);
             spawnGo.transform.rotation = Quaternion.Euler(0f, 155f, 0f);
 
             var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
@@ -138,9 +138,9 @@ namespace AstroCore.EditorTools
             charMgr.Configure(defs, spawnGo.transform);
             EditorUtility.SetDirty(charMgr);
 
-            // 2. İzole 3D Karakter Önizleme Stüdyosu (RenderTexture için)
+            // 2. İzole 3D Karakter Önizleme Stüdyosu (RenderTexture için - 10x harita kraterinin çok altında)
             stageRoot = new GameObject("--- CHARACTER 3D PREVIEW STAGE ---");
-            stageRoot.transform.position = new Vector3(0f, -260f, 0f);
+            stageRoot.transform.position = new Vector3(0f, -600f, 0f);
 
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Material padSilverMat = GetOrCreateStageMaterial($"{MatsFolder}/Mat_Pedestal_Silver.mat", urpLit, new Color(0.74f, 0.83f, 0.92f, 1f), 0.65f, 0.45f, Color.black);

@@ -22,8 +22,12 @@ namespace AstroCore.EditorTools
         private const string MatDir = "Assets/_Game/Art/Materials/Colony3D";
         private const string TexDir = "Assets/_Game/Art/Textures/ColonyBase";
 
+        // Ölçek Çarpanları: Yapılar, Üs İçeriği ve Öğeler 5x | Harita 10x (Karakterler 1x hariç)
+        public const float StructureScale = 5f;
+        public const float MapScale = 10f;
+
         // Ana Üs Dünya Konumu ve Boyutları
-        public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.40f);
+        public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.40f * StructureScale);
 
         public static Dictionary<string, Material> EnsureColonyMaterials()
         {
@@ -134,40 +138,42 @@ namespace AstroCore.EditorTools
                 Object.DestroyImmediate(envRoot.transform.GetChild(i).gameObject);
             }
 
-            // 1. Geniş Mars Platosu (Yumuşak pahlı kenar hissi + kraterler + ufuk kanyon kayalıkları)
-            Prim("Planet_LowerCrater", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -1.75f, 0f), Vector3.zero, new Vector3(52f, 1.1f, 52f), m["CanyonShadow"]);
-            GameObject mainPlateau = Prim("Planet_MainPlateau", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -0.52f, 0f), Vector3.zero, new Vector3(33.5f, 0.52f, 33.5f), m["MarsPlateau"], keepCollider: true);
-            Prim("Planet_CourtyardTone", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, 0.004f, 0.6f), Vector3.zero, new Vector3(24.5f, 0.01f, 24.5f), m["MarsSand"]);
+            // 1. Geniş Mars Platosu — Harita 10 Kat Büyütülmüş (Yumuşak pahlı kenar hissi + kraterler + ufuk kanyon kayalıkları)
+            Prim("Planet_LowerCrater", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -1.75f * MapScale, 0f), Vector3.zero, new Vector3(52f * MapScale, 1.1f * MapScale, 52f * MapScale), m["CanyonShadow"]);
+            GameObject mainPlateau = Prim("Planet_MainPlateau", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -0.52f * MapScale, 0f), Vector3.zero, new Vector3(33.5f * MapScale, 0.52f * MapScale, 33.5f * MapScale), m["MarsPlateau"], keepCollider: true);
+            Prim("Planet_CourtyardTone", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, 0.004f, 0.6f * MapScale), Vector3.zero, new Vector3(24.5f * MapScale, 0.01f, 24.5f * MapScale), m["MarsSand"]);
 
-            // 2. Ufuk Çizgisinde Katmanlı Mars Kanyon Kayalıkları (Resim 1 & 2'deki arka plan kayaları)
+            // 2. Ufuk Çizgisinde Katmanlı Mars Kanyon Kayalıkları (10x harita ufkunda, 5x kaya boyutunda)
             var cliffsRoot = new GameObject("HorizonMesaCliffs");
             cliffsRoot.transform.SetParent(envRoot.transform, false);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-11.5f, 0f,  9.2f),  22f, 1.35f, m["CanyonShadow"], m["CanyonRock"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 12.2f, 0f,  8.8f), -26f, 1.40f, m["CanyonRock"],   m["MarsPlateau"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-13.2f, 0f, -1.8f),  58f, 1.15f, m["CanyonRock"],   m["CanyonShadow"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 13.0f, 0f, -2.4f), -48f, 1.20f, m["CanyonRock"],   m["MarsPlateau"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-11.5f * MapScale, 0f,  9.2f * MapScale),  22f, 1.35f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 12.2f * MapScale, 0f,  8.8f * MapScale), -26f, 1.40f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-13.2f * MapScale, 0f, -1.8f * MapScale),  58f, 1.15f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 13.0f * MapScale, 0f, -2.4f * MapScale), -48f, 1.20f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
 
-            // 3. Üs Çevresi Küçük Kraterler, Çakıl Taşları ve Parlayan Altın / Yakut Kristal Kümeleri (Resim 1 & 2)
+            // 3. Üs Çevresi Küçük Kraterler, Çakıl Taşları ve Parlayan Altın / Yakut Kristal Kümeleri (Tam 5 Kat Büyütülmüş!)
             var propsRoot = new GameObject("CourtyardDetails");
             propsRoot.transform.SetParent(envRoot.transform, false);
 
-            BuildFlatCrater(propsRoot.transform, new Vector3( 3.9f, 0.01f, -3.4f), 1.05f, m["CanyonRock"], m["CraterDeep"]);
-            BuildFlatCrater(propsRoot.transform, new Vector3(-4.8f, 0.01f, -3.8f), 0.88f, m["CanyonRock"], m["CraterDeep"]);
+            BuildFlatCrater(propsRoot.transform, new Vector3( 3.9f * StructureScale, -0.14f, -3.4f * StructureScale), 1.05f, m["CanyonRock"], m["CraterDeep"]);
+            BuildFlatCrater(propsRoot.transform, new Vector3(-4.8f * StructureScale, -0.14f, -3.8f * StructureScale), 0.88f, m["CanyonRock"], m["CraterDeep"]);
 
-            // Üs duvarı dibindeki parlayan sarı-altın ve yakut-mor kristal öbekleri (Resim 2'deki birebir konumlar!)
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-2.65f, 0.02f, -1.55f), 1.0f, m["GlowGold"], m["GlowOrange"]);
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3( 4.15f, 0.02f, -0.55f), 0.95f, m["GlowGold"], m["GlowMagenta"]);
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-4.55f, 0.02f,  1.20f), 0.85f, m["GlowViolet"], m["GlowOrange"]);
+            // Üs duvarı dibindeki parlayan sarı-altın ve yakut-mor kristal öbekleri (5x boyut ve üs çevresi konumlar!)
+            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-2.65f * StructureScale, 0.02f, -1.55f * StructureScale), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
+            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3( 4.15f * StructureScale, 0.02f, -0.55f * StructureScale), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
+            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-4.55f * StructureScale, 0.02f,  1.20f * StructureScale), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
 
-            // Yerde küçük doğal Mars taşları
+            // Yerde doğal Mars taşları (5x boyut)
             Vector3[] pebbles =
             {
-                new Vector3(-5.2f, 0.08f, -1.2f), new Vector3(2.4f, 0.06f, -3.9f),
-                new Vector3( 5.4f, 0.07f, -2.1f), new Vector3(-1.4f, 0.05f, -4.2f)
+                new Vector3(-5.2f, 0.08f, -1.2f) * StructureScale,
+                new Vector3( 2.4f, 0.06f, -3.9f) * StructureScale,
+                new Vector3( 5.4f, 0.07f, -2.1f) * StructureScale,
+                new Vector3(-1.4f, 0.05f, -4.2f) * StructureScale
             };
             for (int i = 0; i < pebbles.Length; i++)
             {
-                MeshPart($"Pebble_{i}", meshes["BevelBox_Soft"], propsRoot.transform, pebbles[i], new Vector3(0f, i * 37f, 0f), new Vector3(0.42f, 0.18f, 0.34f), m["CanyonRock"]);
+                MeshPart($"Pebble_{i}", meshes["BevelBox_Soft"], propsRoot.transform, pebbles[i], new Vector3(0f, i * 37f, 0f), new Vector3(0.42f, 0.18f, 0.34f) * StructureScale, m["CanyonRock"]);
             }
 
             EditorUtility.SetDirty(mainPlateau);
@@ -185,26 +191,30 @@ namespace AstroCore.EditorTools
             // 1. ANA İÇİNE GİRİLEBİLİR MODERN ÜS (Resim 1, 2 ve 3 ile Birebir!)
             BuildWalkInColonyBase(scene, m, meshes, hub, refinery);
 
-            // 2. Dış Sahadaki 2 Kristal Maden Kuyusu ve Kargo Roketi Rampası (Avlunun çevresinde geniş yerleşim)
+            // 2. Dış Sahadaki 2 Kristal Maden Kuyusu ve Kargo Roketi Rampası (Tam 5 Kat Büyütülmüş!)
             foreach (MiningStation mine in mines)
             {
                 bool second = mine.name.Contains("02") || mine.transform.position.x > 0f;
-                mine.transform.position = second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f);
+                mine.transform.position = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
+                mine.transform.localScale = Vector3.one * StructureScale;
                 RebuildMiningStationVisuals(mine, m, meshes, second);
             }
 
             if (launchpad != null)
             {
-                launchpad.transform.position = new Vector3(-8.4f, 0f, 3.6f);
+                launchpad.transform.position = new Vector3(-8.4f, 0f, 3.6f) * StructureScale;
+                launchpad.transform.localScale = Vector3.one * StructureScale;
                 RebuildLaunchpadVisuals(launchpad, m, meshes);
             }
 
-            // 3. Otonom Dronları Resim 1 & 2'deki 4 Halkalı Beyaz-Turuncu Quadcopter Tasarımına Yükselt!
+            // 3. Otonom Dronları Resim 1 & 2'deki 4 Halkalı Beyaz-Turuncu Quadcopter Tasarımına Yükselt (Tam 5 Kat Büyütülmüş!)
             DroneController[] drones = Object.FindObjectsByType<DroneController>();
             for (int i = 0; i < drones.Length; i++)
             {
+                drones[i].transform.localScale = Vector3.one * StructureScale;
                 UpgradeDroneToDuctedQuadcopter(drones[i], m, meshes);
-                drones[i].transform.position = BaseWorldOrigin + new Vector3(1.85f + (i == 0 ? -0.4f : 0.4f), 3.55f, 0.35f);
+                drones[i].transform.position = BaseWorldOrigin + new Vector3(1.85f + (i == 0 ? -0.4f : 0.4f), 3.55f, 0.35f) * StructureScale;
+                EditorUtility.SetDirty(drones[i].gameObject);
             }
         }
 
@@ -232,6 +242,7 @@ namespace AstroCore.EditorTools
             var baseGo = new GameObject("ColonyHabitatBase");
             baseGo.transform.SetParent(colonyRoot.transform, false);
             baseGo.transform.position = BaseWorldOrigin;
+            baseGo.transform.localScale = Vector3.one * StructureScale;
 
             var baseCtrl = baseGo.AddComponent<ColonyBaseController>();
 
@@ -323,20 +334,20 @@ namespace AstroCore.EditorTools
             consoleStandSpot.transform.SetParent(interiorRoot.transform, false);
             consoleStandSpot.transform.localPosition = new Vector3(2.15f, 0.18f, -1.45f);
 
-            // İç mekan aydınlatması (cam siloları ve hologramı parlatır)
-            AddPointLight(interiorRoot.transform, "SiloCyanInteriorLight", new Vector3(-0.3f, 1.8f, 0.7f), new Color(0.25f, 0.92f, 1.0f), 2.8f, 7.5f);
-            AddPointLight(interiorRoot.transform, "ConsoleHoloLight", new Vector3(1.8f, 1.3f, -1.1f), new Color(0.30f, 0.90f, 1.0f), 1.8f, 5.0f);
+            // İç mekan aydınlatması (5x iç mekan hacmini tam aydınlatacak menzil)
+            AddPointLight(interiorRoot.transform, "SiloCyanInteriorLight", new Vector3(-0.3f, 1.8f, 0.7f), new Color(0.25f, 0.92f, 1.0f), 2.8f, 7.5f * StructureScale);
+            AddPointLight(interiorRoot.transform, "ConsoleHoloLight", new Vector3(1.8f, 1.3f, -1.1f), new Color(0.30f, 0.90f, 1.0f), 1.8f, 5.0f * StructureScale);
 
-            // İç mekan ön giriş holü doğma noktası ve ışıklı Çıkış Paspası
+            // İç mekan ön giriş holü doğma noktası ve ışıklı Çıkış Paspası (1x karakter ayak hizasıyla sıfır gömülme)
             var insideFoyerSpot = new GameObject("DoorwayInsideSpawn");
             insideFoyerSpot.transform.SetParent(interiorRoot.transform, false);
             insideFoyerSpot.transform.localPosition = new Vector3(-0.15f, 0.18f, -1.25f);
 
             var exitPadGo = new GameObject("InteriorExitPadTrigger");
             exitPadGo.transform.SetParent(interiorRoot.transform, false);
-            exitPadGo.transform.localPosition = new Vector3(-0.20f, 0.185f, -2.05f);
-            MeshPart("ExitPadPlate", meshes["BevelBox_Flat"], exitPadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.10f, 0.04f, 0.56f), m["SlateNavy"]);
-            MeshPart("ExitPadGlow", meshes["BevelBox_Flat"], exitPadGo.transform, new Vector3(0f, 0.02f, 0f), Vector3.zero, new Vector3(1.86f, 0.03f, 0.14f), m["GlowOrange"]);
+            exitPadGo.transform.localPosition = new Vector3(-0.20f, 0.181f, -2.05f);
+            MeshPart("ExitPadPlate", meshes["BevelBox_Flat"], exitPadGo.transform, Vector3.zero, Vector3.zero, new Vector3(2.10f, 0.008f, 0.56f), m["SlateNavy"]);
+            MeshPart("ExitPadGlow", meshes["BevelBox_Flat"], exitPadGo.transform, new Vector3(0f, 0.004f, 0f), Vector3.zero, new Vector3(1.86f, 0.006f, 0.14f), m["GlowOrange"]);
             EnsureBoxCollider(exitPadGo, Vector3.zero, new Vector3(2.2f, 0.4f, 0.8f));
 
             // Dış kapı önü parlak Camgöbeği Giriş Platformu (Her zaman görünür, tıklanabilir!)
@@ -380,6 +391,7 @@ namespace AstroCore.EditorTools
             {
                 ClearChildren(refinery.transform);
                 refinery.transform.position = BaseWorldOrigin;
+                refinery.transform.localScale = Vector3.one * StructureScale;
                 var rSo = new SerializedObject(refinery);
                 rSo.FindProperty("droneDropPoint").objectReferenceValue = helipadDropAnchor.transform;
                 rSo.ApplyModifiedPropertiesWithoutUndo();
@@ -394,8 +406,9 @@ namespace AstroCore.EditorTools
                 if (heroSpawn != null) heroSpawn.SetParent(colonyRoot.transform, true);
 
                 ClearChildren(hub.transform);
-                // HubHoverPosition = hub.position + up*2.5 -> (1.92, 0.95 + 2.5 = 3.45, 1.40 + 0.55 = 1.95) tam çatı pistinin üstü!
-                hub.transform.position = BaseWorldOrigin + new Vector3(1.92f, 0.95f, 0.55f);
+                // HubHoverPosition = hub.position + up*12.5 -> tam 5x çatı pistinin üstü!
+                hub.transform.position = BaseWorldOrigin + new Vector3(1.92f, 0.95f, 0.55f) * StructureScale;
+                hub.transform.localScale = Vector3.one * StructureScale;
                 EnsureTriggerlessBounds(hub.gameObject);
                 EditorUtility.SetDirty(hub);
             }
@@ -939,6 +952,7 @@ namespace AstroCore.EditorTools
             var cr = new GameObject("MarsCrater");
             cr.transform.SetParent(parent, false);
             cr.transform.position = pos;
+            cr.transform.localScale = Vector3.one * StructureScale;
 
             Prim("Rim", PrimitiveType.Cylinder, cr.transform, Vector3.zero, Vector3.zero, new Vector3(radius * 2f, 0.04f, radius * 2f), rimMat);
             Prim("Pit", PrimitiveType.Cylinder, cr.transform, new Vector3(0f, 0.015f, 0f), Vector3.zero, new Vector3(radius * 1.45f, 0.035f, radius * 1.45f), floorMat);

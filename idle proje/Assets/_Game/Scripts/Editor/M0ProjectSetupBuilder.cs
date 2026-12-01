@@ -313,8 +313,8 @@ namespace AstroCore.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = palette.skyAndShadow;
-            RenderSettings.fogStartDistance = 42f;
-            RenderSettings.fogEndDistance = 95f;
+            RenderSettings.fogStartDistance = 420f;
+            RenderSettings.fogEndDistance = 950f;
 
             // 1. Çekirdek Yönetici (Doğrudan MainColony'de Play basıldığında da çalışır)
             var coreRoot = new GameObject("--- CORE & MANAGERS ---");
@@ -358,50 +358,52 @@ namespace AstroCore.EditorTools
             globalVolume.isGlobal = true;
             globalVolume.sharedProfile = volumeProfile;
 
-            // 3. Stilize Gezegen Yüzeyi ve Kristal Damarı Önizlemesi (Sıfır Default-Material!)
+            // 3. Stilize Gezegen Yüzeyi (10x Harita) ve Kristal Damarı Önizlemesi (5x Yapılar)
             var envRoot = new GameObject("--- ENVIRONMENT (PLANET 01: RED DUST) ---");
+            const float mScale = ColonyWorldVisualBuilder.MapScale;
+            const float sScale = ColonyWorldVisualBuilder.StructureScale;
 
             CreatePrimitiveBlock(
                 "Planet_LowerCrater",
                 PrimitiveType.Cylinder,
                 envRoot.transform,
-                new Vector3(0f, -1.6f, 0f),
+                new Vector3(0f, -1.6f * mScale, 0f),
                 Quaternion.identity,
-                new Vector3(44f, 1.0f, 44f),
+                new Vector3(44f * mScale, 1.0f * mScale, 44f * mScale),
                 mats["TerrainSecondary"]);
 
             CreatePrimitiveBlock(
                 "Planet_MainPlateau",
                 PrimitiveType.Cylinder,
                 envRoot.transform,
-                new Vector3(0f, -0.5f, 0f),
+                new Vector3(0f, -0.5f * mScale, 0f),
                 Quaternion.identity,
-                new Vector3(28f, 0.5f, 28f),
+                new Vector3(28f * mScale, 0.5f * mScale, 28f * mScale),
                 mats["TerrainPrimary"]);
 
-            // Merkez Üs Platformu (Colony Hub Pad)
+            // Merkez Üs Platformu (Colony Hub Pad - 5x)
             CreatePrimitiveBlock(
                 "Colony_CentralPad",
                 PrimitiveType.Cylinder,
                 envRoot.transform,
-                new Vector3(0f, 0.08f, 0f),
+                new Vector3(0f, 0.08f * sScale, 0f),
                 Quaternion.identity,
-                new Vector3(5.5f, 0.1f, 5.5f),
+                new Vector3(5.5f * sScale, 0.1f * sScale, 5.5f * sScale),
                 mats["HullSecondary"]);
 
             CreatePrimitiveBlock(
                 "Colony_CentralCoreRing",
                 PrimitiveType.Cylinder,
                 envRoot.transform,
-                new Vector3(0f, 0.22f, 0f),
+                new Vector3(0f, 0.22f * sScale, 0f),
                 Quaternion.identity,
-                new Vector3(3.4f, 0.08f, 3.4f),
+                new Vector3(3.4f * sScale, 0.08f * sScale, 3.4f * sScale),
                 mats["HullPrimary"]);
 
-            // Parlayan Kuantum Kristal Damarları (Asimetrik eğimli silüet — art-direction.md kuralı)
-            CreateCrystalCluster(envRoot.transform, new Vector3(-6.5f, 0f, 4.5f), mats["CrystalGlow"], mats["TerrainSecondary"]);
-            CreateCrystalCluster(envRoot.transform, new Vector3(6.8f, 0f, 3.8f), mats["CrystalGlow"], mats["TerrainSecondary"]);
-            CreateCrystalCluster(envRoot.transform, new Vector3(-4.8f, 0f, -6.2f), mats["CrystalGlow"], mats["TerrainSecondary"]);
+            // Parlayan Kuantum Kristal Damarları (5x)
+            CreateCrystalCluster(envRoot.transform, new Vector3(-6.5f, 0f, 4.5f) * sScale, mats["CrystalGlow"], mats["TerrainSecondary"]);
+            CreateCrystalCluster(envRoot.transform, new Vector3(6.8f, 0f, 3.8f) * sScale, mats["CrystalGlow"], mats["TerrainSecondary"]);
+            CreateCrystalCluster(envRoot.transform, new Vector3(-4.8f, 0f, -6.2f) * sScale, mats["CrystalGlow"], mats["TerrainSecondary"]);
 
             EditorSceneManager.SaveScene(colonyScene, MainScenePath);
         }
@@ -411,6 +413,7 @@ namespace AstroCore.EditorTools
             var clusterRoot = new GameObject("CrystalVein_Preview");
             clusterRoot.transform.SetParent(parent, false);
             clusterRoot.transform.position = position;
+            clusterRoot.transform.localScale = Vector3.one * ColonyWorldVisualBuilder.StructureScale;
 
             CreatePrimitiveBlock(
                 "RockBase",

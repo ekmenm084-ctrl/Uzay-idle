@@ -27,6 +27,7 @@ namespace AstroCore.Buildings
         private double fractionalAccumulator;
         private float overchargeRemaining;
         private float pulseTimer;
+        private Vector3 restLocalScale = Vector3.one;
 
         public BuildingConfigSO Config => config;
         public ResourceDefinitionSO Resource => resourceDefinition;
@@ -62,7 +63,7 @@ namespace AstroCore.Buildings
 
         public Vector3 HoverPosition => droneHoverPoint != null
             ? droneHoverPoint.position
-            : transform.position + Vector3.up * 2.2f;
+            : transform.position + Vector3.up * 11.0f;
 
         public event Action<MiningStation> OnInventoryChanged;
 
@@ -79,6 +80,10 @@ namespace AstroCore.Buildings
 
         private void Awake()
         {
+            if (transform.localScale.sqrMagnitude > 0.001f)
+            {
+                restLocalScale = transform.localScale;
+            }
             if (veinDepletion == null)
             {
                 veinDepletion = GetComponent<OreVeinDepletion>();
@@ -200,8 +205,9 @@ namespace AstroCore.Buildings
             pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);
             float t = 1f - (pulseTimer / 0.22f);
             float s = 1f + Mathf.Sin(t * Mathf.PI) * 0.09f;
-            transform.localScale = new Vector3(s, 1f + Mathf.Sin(t * Mathf.PI) * 0.13f, s);
-            if (pulseTimer <= 0f) transform.localScale = Vector3.one;
+            float sy = 1f + Mathf.Sin(t * Mathf.PI) * 0.13f;
+            transform.localScale = new Vector3(restLocalScale.x * s, restLocalScale.y * sy, restLocalScale.z * s);
+            if (pulseTimer <= 0f) transform.localScale = restLocalScale;
         }
     }
 }

@@ -14,8 +14,8 @@ namespace AstroCore.Data
         public string displayName = "Toplayıcı Drone Mk1";
 
         [Header("Hareket ve Görev Süreleri")]
-        [Min(0.5f)] public float baseMoveSpeed = 6.5f;
-        [Min(0.5f)] public float flightAltitude = 2.2f;
+        [Min(0.5f)] public float baseMoveSpeed = 32.5f;
+        [Min(0.5f)] public float flightAltitude = 11.0f;
         [Min(0.1f)] public float harvestDuration = 1.0f;
         [Min(0.1f)] public float unloadDuration = 0.6f;
 

@@ -202,11 +202,11 @@ namespace AstroCore.Drones
         private bool MoveAndTiltTowards(Vector3 destination, float speedMultiplier)
         {
             float thrusterBoost = UpgradeManager.Instance != null ? UpgradeManager.Instance.FlightThrustersMultiplier : 1f;
-            float speed = (config != null ? config.baseMoveSpeed : 6.5f) * speedMultiplier * thrusterBoost;
+            float speed = (config != null ? config.baseMoveSpeed : 32.5f) * speedMultiplier * thrusterBoost;
             Vector3 toTarget = destination - transform.position;
             float distance = toTarget.magnitude;
 
-            if (distance <= 0.08f)
+            if (distance <= 0.40f)
             {
                 transform.position = destination;
                 ResetVisualTilt();

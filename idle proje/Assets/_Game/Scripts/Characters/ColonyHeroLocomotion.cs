@@ -10,35 +10,38 @@ namespace AstroCore.Characters
     /// </summary>
     public sealed class ColonyHeroLocomotion : MonoBehaviour
     {
+        private const float StructureScale = 5f;
+        private const float MapScale = 10f;
+
         [Header("Hareket ve Dönüş Hızları")]
-        [SerializeField] private float walkSpeed = 3.5f;
-        [SerializeField] private float runSpeed = 6.4f;
+        [SerializeField] private float walkSpeed = 6.5f;
+        [SerializeField] private float runSpeed = 12.5f;
         [SerializeField] private float rotationSharpness = 14f;
         [SerializeField] private float firstPersonTurnSpeed = 112f;
-        [SerializeField] private float planetWalkableRadius = 15.2f;
+        [SerializeField] private float planetWalkableRadius = 15.2f * MapScale;
         [SerializeField] private bool followWithCamera = true;
 
         [Header("Referanslar")]
         [SerializeField] private IsometricCameraRig cameraRig;
 
-        // Dairesel engeller (x, z, yarıçap): Merkez 4'lü Cam Silo, Kavisli Konsol ve Dış İstasyonlar
+        // Dairesel engeller (x, z, yarıçap) — 5x Büyütülmüş Yapılar ve Üs İçeriği:
         private static readonly Vector3[] BuildingObstacles =
         {
-            new Vector3(-0.32f,  2.28f, 1.40f), // İç Mekan Merkez 4'lü Cam Silo Kümesi
-            new Vector3( 1.85f,  0.00f, 0.62f), // İç Mekan Kavisli Hologram Konsol Masası
-            new Vector3(-8.40f,  3.60f, 1.95f), // LaunchpadStation_Main
-            new Vector3(-7.60f, -5.40f, 1.55f), // MiningStation_01_Copper
-            new Vector3( 7.40f, -5.60f, 1.55f), // MiningStation_02_Iron
+            new Vector3(-0.32f * StructureScale,  2.28f * StructureScale, 1.40f * StructureScale), // İç Mekan Merkez 4'lü Cam Silo Kümesi
+            new Vector3( 1.85f * StructureScale,  0.00f * StructureScale, 0.62f * StructureScale), // İç Mekan Kavisli Hologram Konsol Masası
+            new Vector3(-8.40f * StructureScale,  3.60f * StructureScale, 1.95f * StructureScale), // LaunchpadStation_Main
+            new Vector3(-7.60f * StructureScale, -5.40f * StructureScale, 1.55f * StructureScale), // MiningStation_01_Copper
+            new Vector3( 7.40f * StructureScale, -5.60f * StructureScale, 1.55f * StructureScale), // MiningStation_02_Iron
         };
 
-        // Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -1.60 .. +1.20) 2.8m genişliğinde TAM AÇIKTIR!
+        // 5x Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -8.00 .. +6.00) TAM AÇIKTIR!
         private static readonly Vector4[] BaseWallSegments =
         {
-            new Vector4(-3.85f,  5.02f,  3.85f,  5.02f), // Kuzey Arka Duvar
-            new Vector4( 3.82f, -1.12f,  3.82f,  5.02f), // Doğu Yan Duvar
-            new Vector4(-3.82f, -1.12f, -3.82f,  5.02f), // Batı Yan Duvar
-            new Vector4(-3.85f, -1.12f, -1.60f, -1.12f), // Güney Duvar Sol Kanat (Kapı Solu)
-            new Vector4( 1.20f, -1.12f,  3.85f, -1.12f), // Güney Duvar Sağ Kanat (Kapı Sağı)
+            new Vector4(-3.85f * StructureScale,  5.02f * StructureScale,  3.85f * StructureScale,  5.02f * StructureScale), // Kuzey Arka Duvar
+            new Vector4( 3.82f * StructureScale, -1.12f * StructureScale,  3.82f * StructureScale,  5.02f * StructureScale), // Doğu Yan Duvar
+            new Vector4(-3.82f * StructureScale, -1.12f * StructureScale, -3.82f * StructureScale,  5.02f * StructureScale), // Batı Yan Duvar
+            new Vector4(-3.85f * StructureScale, -1.12f * StructureScale, -1.60f * StructureScale, -1.12f * StructureScale), // Güney Duvar Sol Kanat (Kapı Solu)
+            new Vector4( 1.20f * StructureScale, -1.12f * StructureScale,  3.85f * StructureScale, -1.12f * StructureScale), // Güney Duvar Sağ Kanat (Kapı Sağı)
         };
 
         private CharacterRigController cachedRig;
@@ -233,8 +236,8 @@ namespace AstroCore.Characters
 
             const float heroRadius = 0.38f;
 
-            // Üs duvar segmentleri (Ön kapı boşluğundan içeri rahatça girilir, duvarların içinden geçilmez)
-            const float wallHalfThickness = 0.22f;
+            // 5x Üs duvar segmentleri (Ön kapı boşluğundan içeri rahatça girilir, duvarların içinden geçilmez)
+            const float wallHalfThickness = 0.22f * StructureScale;
             for (int w = 0; w < BaseWallSegments.Length; w++)
             {
                 Vector4 seg = BaseWallSegments[w];
@@ -273,12 +276,30 @@ namespace AstroCore.Characters
 
         private static float SampleColonyGroundHeight(float x, float z)
         {
-            // Üs iç zemini (x: -3.8..+3.8, z: -1.1..+5.0 -> y = 0.18f), kapı önünde yumuşak rampa
-            if (x >= -3.82f && x <= 3.82f && z >= -1.65f && z <= 5.05f)
+            const float interiorFloorY = 0.18f * StructureScale; // 0.90f
+            const float entryPadTopY = 0.42f;
+
+            // 5x Üs iç zemini (x: -19.1..+19.1, z: -5.25..+25.25 -> y = 0.90f)
+            if (x >= -3.82f * StructureScale && x <= 3.82f * StructureScale
+                && z >= -1.05f * StructureScale && z <= 5.05f * StructureScale)
             {
-                float ramp = Mathf.SmoothStep(-1.65f, -1.05f, z);
-                return Mathf.Lerp(0.02f, 0.18f, ramp);
+                return interiorFloorY;
             }
+
+            // Ön kapı eşik rampası ve dıştaki 5x Camgöbeği Giriş Platformu (x: -8.0..+6.0, z: -12.6..-5.25)
+            if (x >= -1.60f * StructureScale && x <= 1.20f * StructureScale
+                && z >= -12.6f && z < -1.05f * StructureScale)
+            {
+                if (z >= -8.25f)
+                {
+                    float rampToInterior = Mathf.SmoothStep(-8.25f, -1.05f * StructureScale, z);
+                    return Mathf.Lerp(entryPadTopY, interiorFloorY, rampToInterior);
+                }
+
+                float stepOntoPad = Mathf.SmoothStep(-12.6f, -11.4f, z);
+                return Mathf.Lerp(0.02f, entryPadTopY, stepOntoPad);
+            }
+
             return 0.02f;
         }
 

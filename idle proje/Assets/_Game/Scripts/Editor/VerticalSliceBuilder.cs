@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using AstroCore.Art;
 using AstroCore.Buildings;
+using AstroCore.CameraInput;
 using AstroCore.Core;
 using AstroCore.Data;
 using AstroCore.Drones;
@@ -16,6 +17,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace AstroCore.EditorTools
@@ -50,10 +52,13 @@ namespace AstroCore.EditorTools
             var characters = CharacterSystemBuilder.BuildAssetsAndPrefabs(sprites);
 
             Scene scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            ConfigureUrpShadowDistances();
+            M1CoreLoopBuilder.RefreshPrefabsAndDroneConfig();
             var colonyMats = ColonyWorldVisualBuilder.EnsureColonyMaterials();
             ColonyWorldVisualBuilder.BuildRichColonyEnvironment(scene, colonyMats);
             ColonyWorldVisualBuilder.UpgradeColonyBuildingsInScene(scene, colonyMats);
             ColonyWorldVisualBuilder.AttachAllWorldStatusBars(GetSprite(sprites, "Hud_WorldBar_Bg_Exact"));
+            ConfigureSceneCameraRigForWorldScale();
             WireManagers(scene, planets, upgrades, crates, daily);
             GameObject coreRoot = FindOrCreateRoot(scene, "--- CORE & MANAGERS ---");
             CharacterSystemBuilder.WireSceneAndPreviewStage(scene, coreRoot, characters, out GameObject stageRoot, out Camera prevCam, out Transform turntableMount);
@@ -85,6 +90,42 @@ namespace AstroCore.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.defaultScreenWidth = 1920;
             PlayerSettings.defaultScreenHeight = 1080;
+        }
+
+        private static void ConfigureUrpShadowDistances()
+        {
+            string[] rpPaths =
+            {
+                "Assets/Settings/Mobile_RPAsset.asset",
+                "Assets/Settings/PC_RPAsset.asset"
+            };
+            for (int i = 0; i < rpPaths.Length; i++)
+            {
+                var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPaths[i]);
+                if (rp != null)
+                {
+                    rp.shadowDistance = 420f;
+                    EditorUtility.SetDirty(rp);
+                }
+            }
+        }
+
+        private static void ConfigureSceneCameraRigForWorldScale()
+        {
+            var camRig = Object.FindAnyObjectByType<IsometricCameraRig>();
+            if (camRig == null) return;
+
+            camRig.ConfigureWorldScale(
+                camDist: 220f,
+                defOrtho: 48f,
+                orthoLimits: new Vector2(10f, 130f),
+                boundsX: new Vector2(-180f, 180f),
+                boundsZ: new Vector2(-180f, 180f));
+            EditorUtility.SetDirty(camRig);
+            if (camRig.TargetCamera != null)
+            {
+                EditorUtility.SetDirty(camRig.TargetCamera);
+            }
         }
 
         private static Dictionary<string, Sprite> ImportAndLoadUISprites()

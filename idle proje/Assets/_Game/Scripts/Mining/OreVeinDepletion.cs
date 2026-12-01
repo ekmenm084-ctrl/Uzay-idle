@@ -30,6 +30,7 @@ namespace AstroCore.Mining
 
         private float currentIntegrity;
         private float regenTimer;
+        private Vector3 initialLocalScale = Vector3.one;
         private Vector3 baseLocalScale = Vector3.one;
         private float punchTimer;
 
@@ -51,7 +52,11 @@ namespace AstroCore.Mining
         {
             currentIntegrity = maxIntegrity;
             if (feedbackTransform == null) feedbackTransform = transform;
-            baseLocalScale = feedbackTransform.localScale;
+            if (feedbackTransform.localScale.sqrMagnitude > 0.001f)
+            {
+                initialLocalScale = feedbackTransform.localScale;
+            }
+            baseLocalScale = initialLocalScale;
             RefreshVisualStage();
         }
 
@@ -61,7 +66,11 @@ namespace AstroCore.Mining
             halfDepletedVisual = halfObj;
             depletedVisual = emptyObj;
             feedbackTransform = punchTarget != null ? punchTarget : transform;
-            baseLocalScale = feedbackTransform.localScale;
+            if (feedbackTransform.localScale.sqrMagnitude > 0.001f)
+            {
+                initialLocalScale = feedbackTransform.localScale;
+            }
+            baseLocalScale = initialLocalScale;
             RefreshVisualStage();
         }
 
@@ -116,11 +125,11 @@ namespace AstroCore.Mining
             if (halfDepletedVisual != null) halfDepletedVisual.SetActive(stage == VeinDepletionStage.HalfDepleted);
             if (depletedVisual != null) depletedVisual.SetActive(stage == VeinDepletionStage.Depleted);
 
-            // Eğer ayrı aşama modelleri henüz atanmadıysa ölçekle görsel geri bildirim ver
+            // Eğer ayrı aşama modelleri henüz atanmadıysa 5x başlangıç ölçeğini koruyarak geri bildirim ver
             if (fullVisual == null && halfDepletedVisual == null && depletedVisual == null && feedbackTransform != null)
             {
                 float s = stage == VeinDepletionStage.Full ? 1f : (stage == VeinDepletionStage.HalfDepleted ? 0.72f : 0.35f);
-                baseLocalScale = Vector3.one * s;
+                baseLocalScale = initialLocalScale * s;
                 feedbackTransform.localScale = baseLocalScale;
             }
         }

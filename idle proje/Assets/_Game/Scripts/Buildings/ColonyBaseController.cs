@@ -37,11 +37,13 @@ namespace AstroCore.Buildings
         [SerializeField] private Transform[] intakeConveyorItems = Array.Empty<Transform>();
         [SerializeField] private Transform[] outputConveyorItems = Array.Empty<Transform>();
 
+        private const float StructureScale = 5f;
+
         [Header("İç Mekan Sınırları (Üs Yerel Koordinatı)")]
         [SerializeField] private Vector2 interiorMinXZ = new Vector2(-3.72f, -2.30f);
         [SerializeField] private Vector2 interiorMaxXZ = new Vector2( 3.72f,  3.55f);
-        [SerializeField] private float exteriorCameraOrthoSize = 10.6f;
-        [SerializeField] private float interiorCameraOrthoSize = 6.4f;
+        [SerializeField] private float exteriorCameraOrthoSize = 48f;
+        [SerializeField] private float interiorCameraOrthoSize = 32f;
 
         private Transform heroTransform;
         private IsometricCameraRig cameraRig;
@@ -187,7 +189,7 @@ namespace AstroCore.Buildings
             if (heroTransform == null) return;
 
             forcedDoorHoldTimer = 1.1f;
-            Vector3 targetOutside = OutsideDoorWorldPosition + new Vector3(0f, 0f, -0.45f);
+            Vector3 targetOutside = OutsideDoorWorldPosition + new Vector3(0f, 0f, -3.6f);
             targetOutside.y = 0.02f;
             heroTransform.position = targetOutside;
             heroTransform.rotation = Quaternion.Euler(0f, 0f, 0f);
@@ -214,7 +216,7 @@ namespace AstroCore.Buildings
                 if ((upPos - pointerDownPos).sqrMagnitude <= 400f && Camera.main != null)
                 {
                     Ray ray = Camera.main.ScreenPointToRay(upPos);
-                    if (Physics.Raycast(ray, out RaycastHit hit, 160f))
+                    if (Physics.Raycast(ray, out RaycastHit hit, 1500f))
                     {
                         Transform t = hit.transform;
                         while (t != null)
@@ -265,7 +267,7 @@ namespace AstroCore.Buildings
                 new Vector2(heroTransform.position.x, heroTransform.position.z),
                 new Vector2(padWorld.x, padWorld.z));
 
-            IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.65f;
+            IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.65f * StructureScale;
 
             bool showFullExteriorShell = !IsHeroInsideBase || (cameraRig != null && cameraRig.IsFirstPerson);
             if (exteriorCutawayGroup != null && exteriorCutawayGroup.activeSelf != showFullExteriorShell)
@@ -281,7 +283,7 @@ namespace AstroCore.Buildings
                 }
             }
 
-            float targetOpen = (forcedDoorHoldTimer > 0f || distToOutsidePad <= 3.35f || (IsHeroInsideBase && localHero.z <= -1.1f)) ? 1f : 0f;
+            float targetOpen = (forcedDoorHoldTimer > 0f || distToOutsidePad <= 3.35f * StructureScale || (IsHeroInsideBase && localHero.z <= -1.1f)) ? 1f : 0f;
             doorOpenRatio = Mathf.MoveTowards(doorOpenRatio, targetOpen, dt * 4.2f);
             ApplyDoorWingPositions();
         }
@@ -294,7 +296,7 @@ namespace AstroCore.Buildings
                 cameraRig.SetDesiredZoom(inside ? interiorCameraOrthoSize : exteriorCameraOrthoSize);
                 if (immediateCameraFocus)
                 {
-                    Vector3 focusTarget = inside ? transform.position + new Vector3(0f, 0f, 0.35f) : heroTransform.position;
+                    Vector3 focusTarget = inside ? transform.position + new Vector3(0f, 0f, 0.35f * StructureScale) : heroTransform.position;
                     cameraRig.FocusOn(focusTarget);
                 }
             }
@@ -333,7 +335,7 @@ namespace AstroCore.Buildings
                         new Vector2(heroTransform.position.x, heroTransform.position.z),
                         new Vector2(m.transform.position.x, m.transform.position.z));
 
-                    if (d <= 3.55f)
+                    if (d <= 3.55f * StructureScale)
                     {
                         harvestTickTimer += dt;
                         if (harvestTickTimer >= 0.25f)
@@ -358,7 +360,7 @@ namespace AstroCore.Buildings
                 float dSilo = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(siloPos.x, siloPos.z));
                 float dCons = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(consPos.x, consPos.z));
 
-                if (dSilo <= 3.10f || dCons <= 2.55f)
+                if (dSilo <= 3.10f * StructureScale || dCons <= 2.55f * StructureScale)
                 {
                     depositTickTimer += dt;
                     if (depositTickTimer >= 0.18f)

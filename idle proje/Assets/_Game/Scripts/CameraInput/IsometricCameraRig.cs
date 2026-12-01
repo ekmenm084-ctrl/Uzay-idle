@@ -15,13 +15,13 @@ namespace AstroCore.CameraInput
         [Header("İzometrik Açı ve Kadraj")]
         [SerializeField] private Camera targetCamera;
         [SerializeField] private Vector3 isometricEulerAngles = new Vector3(38f, 45f, 0f);
-        [SerializeField] private float cameraDistance = 35f;
-        [SerializeField, Range(5f, 24f)] private float defaultOrthoSize = 11.5f;
-        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(6.5f, 18f);
+        [SerializeField] private float cameraDistance = 220f;
+        [SerializeField, Range(8f, 160f)] private float defaultOrthoSize = 48f;
+        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(10f, 130f);
 
-        [Header("Harita Sınırları ve Yumuşatma")]
-        [SerializeField] private Vector2 panBoundsX = new Vector2(-18f, 18f);
-        [SerializeField] private Vector2 panBoundsZ = new Vector2(-18f, 18f);
+        [Header("Harita Sınırları (10x Harita) ve Yumuşatma")]
+        [SerializeField] private Vector2 panBoundsX = new Vector2(-180f, 180f);
+        [SerializeField] private Vector2 panBoundsZ = new Vector2(-180f, 180f);
         [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.14f;
         [SerializeField, Range(0.05f, 0.5f)] private float zoomSmoothTime = 0.12f;
 
@@ -99,6 +99,8 @@ namespace AstroCore.CameraInput
                 return;
             }
 
+            HandleIsometricScrollZoom();
+
             transform.position = Vector3.SmoothDamp(
                 transform.position,
                 desiredPivotPosition,
@@ -162,7 +164,7 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = false;
                 targetCamera.fieldOfView = firstPersonFov;
                 targetCamera.nearClipPlane = 0.08f;
-                targetCamera.farClipPlane = 220f;
+                targetCamera.farClipPlane = 1200f;
 
                 ApplyHeroShadowOnlyMode(true);
                 PositionFirstPersonCamera();
@@ -174,7 +176,7 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = desiredOrthoSize;
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 120f;
+                targetCamera.farClipPlane = 1200f;
 
                 if (firstPersonHeroRoot != null)
                 {
@@ -223,6 +225,23 @@ namespace AstroCore.CameraInput
             desiredOrthoSize = Mathf.Clamp(orthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
         }
 
+        public void ConfigureWorldScale(
+            float camDist,
+            float defOrtho,
+            Vector2 orthoLimits,
+            Vector2 boundsX,
+            Vector2 boundsZ)
+        {
+            cameraDistance = camDist;
+            defaultOrthoSize = defOrtho;
+            orthoSizeLimits = orthoLimits;
+            panBoundsX = boundsX;
+            panBoundsZ = boundsZ;
+            desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+            desiredPivotPosition = ClampPivot(desiredPivotPosition);
+            ApplyImmediate();
+        }
+
         public void ApplyImmediate()
         {
             EnsureCameraReference();
@@ -232,8 +251,25 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 120f;
+                targetCamera.farClipPlane = 1200f;
                 PositionCameraTransform();
+            }
+        }
+
+        private void HandleIsometricScrollZoom()
+        {
+            if (Time.timeScale <= 0f) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.01f)
+                {
+                    float factor = scrollY > 0f ? 0.88f : 1.14f;
+                    SetDesiredZoom(desiredOrthoSize * factor);
+                }
             }
         }
 

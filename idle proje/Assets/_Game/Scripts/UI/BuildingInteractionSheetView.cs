@@ -58,6 +58,8 @@ namespace AstroCore.UI
         private Vector2 pointerDownPos;
         private bool pointerStartedOutsideUi;
 
+        private const float StructureScale = 5f;
+
         private static readonly Color ModeActiveCol = new Color(0.18f, 0.78f, 0.98f, 0.96f);
         private static readonly Color ModeIdleCol = new Color(0.10f, 0.20f, 0.34f, 0.90f);
 
@@ -195,7 +197,7 @@ namespace AstroCore.UI
                 if ((upPos - pointerDownPos).sqrMagnitude <= 400f && Camera.main != null)
                 {
                     Ray ray = Camera.main.ScreenPointToRay(upPos);
-                    if (Physics.Raycast(ray, out RaycastHit hit, 160f))
+                    if (Physics.Raycast(ray, out RaycastHit hit, 1500f))
                     {
                         Component station = FindStationOnHit(hit.transform);
                         if (station != null)
@@ -233,7 +235,7 @@ namespace AstroCore.UI
             else if (activeTarget != null && !openedByManualClick)
             {
                 // Yakınlıkla açılan kart, karakter binadan uzaklaşınca otomatik kapanır
-                float exitDist = GetProximityRadius(activeTarget) + 0.65f;
+                float exitDist = GetProximityRadius(activeTarget) + 0.65f * StructureScale;
                 Vector3 refPos = activeTarget is ColonyBaseController cb ? cb.ConsoleWorldPosition : activeTarget.transform.position;
                 float curDist = PlanarDistance(heroTransform.position, refPos);
                 if (curDist > exitDist || (activeTarget is ColonyBaseController cbOut && !cbOut.IsHeroInsideBase))
@@ -255,7 +257,7 @@ namespace AstroCore.UI
                 {
                     if (allMines[i] == null) continue;
                     float d = PlanarDistance(heroPos, allMines[i].transform.position);
-                    if (d <= 3.45f && d < bestDist) { bestDist = d; best = allMines[i]; }
+                    if (d <= 3.45f * StructureScale && d < bestDist) { bestDist = d; best = allMines[i]; }
                 }
             }
 
@@ -265,7 +267,7 @@ namespace AstroCore.UI
                 if (colonyBase.IsHeroInsideBase)
                 {
                     float dCons = PlanarDistance(heroPos, colonyBase.ConsoleWorldPosition);
-                    if (dCons <= 1.85f && dCons < bestDist) { bestDist = dCons; best = colonyBase; }
+                    if (dCons <= 1.85f * StructureScale && dCons < bestDist) { bestDist = dCons; best = colonyBase; }
                 }
             }
             else
@@ -273,20 +275,20 @@ namespace AstroCore.UI
                 if (refinery != null)
                 {
                     float d = PlanarDistance(heroPos, refinery.transform.position);
-                    if (d <= 3.65f && d < bestDist) { bestDist = d; best = refinery; }
+                    if (d <= 3.65f * StructureScale && d < bestDist) { bestDist = d; best = refinery; }
                 }
 
                 if (droneHub != null)
                 {
                     float d = PlanarDistance(heroPos, droneHub.transform.position);
-                    if (d <= 2.15f && d < bestDist) { bestDist = d; best = droneHub; }
+                    if (d <= 2.15f * StructureScale && d < bestDist) { bestDist = d; best = droneHub; }
                 }
             }
 
             if (launchpad != null)
             {
                 float d = PlanarDistance(heroPos, launchpad.transform.position);
-                if (d <= 3.65f && d < bestDist) { bestDist = d; best = launchpad; }
+                if (d <= 3.65f * StructureScale && d < bestDist) { bestDist = d; best = launchpad; }
             }
 
             return best;
@@ -294,10 +296,10 @@ namespace AstroCore.UI
 
         private float GetProximityRadius(Component c)
         {
-            if (c is ColonyBaseController) return 1.85f;
-            if (c is DroneHub) return 2.15f;
-            if (c is MiningStation) return 3.45f;
-            return 3.65f;
+            if (c is ColonyBaseController) return 1.85f * StructureScale;
+            if (c is DroneHub) return 2.15f * StructureScale;
+            if (c is MiningStation) return 3.45f * StructureScale;
+            return 3.65f * StructureScale;
         }
 
         private static float PlanarDistance(Vector3 a, Vector3 b)

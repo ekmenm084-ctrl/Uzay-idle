@@ -18,9 +18,11 @@ namespace AstroCore.Drones
         [SerializeField] private List<MiningStation> miningStations = new List<MiningStation>();
         [SerializeField] private List<DroneController> activeDrones = new List<DroneController>();
 
+        private const float StructureScale = 5f;
+
         public IReadOnlyList<MiningStation> MiningStations => miningStations;
         public IReadOnlyList<DroneController> ActiveDrones => activeDrones;
-        public Vector3 HubHoverPosition => transform.position + Vector3.up * 2.5f;
+        public Vector3 HubHoverPosition => transform.position + Vector3.up * (2.5f * StructureScale);
 
         private void Awake()
         {
@@ -56,8 +58,10 @@ namespace AstroCore.Drones
             DroneController source = dronePrefab != null ? dronePrefab : (activeDrones.Count > 0 ? activeDrones[0] : null);
             if (source == null) return null;
 
-            Vector3 spawnPos = HubHoverPosition + new Vector3(UnityEngine.Random.Range(-1.5f, 1.5f), 0f, UnityEngine.Random.Range(-1.5f, 1.5f));
+            float spread = 1.5f * StructureScale;
+            Vector3 spawnPos = HubHoverPosition + new Vector3(UnityEngine.Random.Range(-spread, spread), 0f, UnityEngine.Random.Range(-spread, spread));
             DroneController spawned = Instantiate(source, spawnPos, Quaternion.identity, transform.parent);
+            spawned.transform.localScale = Vector3.one * StructureScale;
             spawned.name = $"HarvesterDrone_{activeDrones.Count + 1:00}";
             spawned.BindHubAndRefinery(this, refinery, defaultDroneConfig);
             activeDrones.Add(spawned);

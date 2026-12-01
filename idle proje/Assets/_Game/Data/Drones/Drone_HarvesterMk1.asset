@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Data.DroneConfigSO
   droneId: harvester_mk1
   displayName: "Toplay\u0131c\u0131 Drone Mk1"
-  baseMoveSpeed: 7
-  flightAltitude: 2.4
+  baseMoveSpeed: 35
+  flightAltitude: 12
   harvestDuration: 0.9
   unloadDuration: 0.5
   baseCarryCapacity: 10
