@@ -65,9 +65,12 @@ namespace AstroCore.Buildings
         private float harvestTickTimer;
         private float depositTickTimer;
         private float conveyorPhase;
+        private int siloCycleIndex;
+        private MiningStation activePlayerMiningTarget;
 
         public bool IsHeroInsideBase { get; private set; }
         public bool IsHeroNearOutsideDoor { get; private set; }
+        public MiningStation ActivePlayerMiningTarget => activePlayerMiningTarget;
         public float DoorOpenRatio => doorOpenRatio;
         public double CarriedPlayerOre => carriedPlayerOre;
         public double MaxPlayerCarryOre => 40d + (siloStorageLevel - 1) * 20d;
@@ -93,6 +96,8 @@ namespace AstroCore.Buildings
             : transform.TransformPoint(new Vector3(1.92f, 3.28f, 0.55f));
 
         public event Action OnBaseStateChanged;
+        public event Action<MiningStation, double> OnPlayerHarvestedOre;
+        public event Action<Transform, double> OnPlayerDepositedOre;
 
         private void Awake()
         {
@@ -323,10 +328,16 @@ namespace AstroCore.Buildings
 
         private void UpdatePlayerMiningAndSiloDeposit(float dt)
         {
-            if (heroTransform == null) return;
-
-            if (carriedPlayerOre < MaxPlayerCarryOre && sceneMines != null)
+            if (heroTransform == null)
             {
+                activePlayerMiningTarget = null;
+                return;
+            }
+
+            MiningStation foundMine = null;
+            if (!IsHeroInsideBase && carriedPlayerOre < MaxPlayerCarryOre - 0.01d && sceneMines != null)
+            {
+                float bestDist = float.MaxValue;
                 for (int i = 0; i < sceneMines.Length; i++)
                 {
                     MiningStation m = sceneMines[i];
@@ -335,22 +346,36 @@ namespace AstroCore.Buildings
                         new Vector2(heroTransform.position.x, heroTransform.position.z),
                         new Vector2(m.transform.position.x, m.transform.position.z));
 
-                    if (d <= 3.55f * StructureScale)
+                    if (d <= 3.55f * StructureScale && d < bestDist)
                     {
-                        harvestTickTimer += dt;
-                        if (harvestTickTimer >= 0.25f)
-                        {
-                            harvestTickTimer = 0f;
-                            double room = MaxPlayerCarryOre - carriedPlayerOre;
-                            double gather = Math.Min(room, Math.Max(2d, m.ProductionPerSecond * 0.65d));
-                            BigNumber pulled = m.ExtractOre(new BigNumber(gather));
-                            double gained = Math.Max(1.5d, pulled.ToDouble());
-                            carriedPlayerOre = Math.Min(MaxPlayerCarryOre, carriedPlayerOre + gained);
-                            OnBaseStateChanged?.Invoke();
-                        }
-                        break;
+                        bestDist = d;
+                        foundMine = m;
                     }
                 }
+            }
+
+            activePlayerMiningTarget = foundMine;
+
+            if (foundMine != null)
+            {
+                harvestTickTimer += dt;
+                if (harvestTickTimer >= 0.34f)
+                {
+                    harvestTickTimer = 0f;
+                    double room = MaxPlayerCarryOre - carriedPlayerOre;
+                    double perTickCap = Math.Max(4d, MaxPlayerCarryOre * 0.18d);
+                    double desired = Math.Min(perTickCap, Math.Max(2.5d, foundMine.ProductionPerSecond * 0.45d));
+                    double gather = Math.Min(room, desired);
+                    BigNumber pulled = foundMine.ExtractOre(new BigNumber(gather));
+                    double gained = Math.Min(room, Math.Max(2.0d, pulled.ToDouble()));
+                    carriedPlayerOre = Math.Min(MaxPlayerCarryOre, carriedPlayerOre + gained);
+                    OnPlayerHarvestedOre?.Invoke(foundMine, gained);
+                    OnBaseStateChanged?.Invoke();
+                }
+            }
+            else
+            {
+                harvestTickTimer = 0f;
             }
 
             if (IsHeroInsideBase && carriedPlayerOre > 0.05d)
@@ -366,7 +391,7 @@ namespace AstroCore.Buildings
                     if (depositTickTimer >= 0.18f)
                     {
                         depositTickTimer = 0f;
-                        DepositCarriedOreBatch(Math.Min(carriedPlayerOre, 12d));
+                        DepositCarriedOreBatch(Math.Min(carriedPlayerOre, 10d));
                     }
                 }
             }
@@ -434,10 +459,19 @@ namespace AstroCore.Buildings
             carriedPlayerOre = Math.Max(0d, carriedPlayerOre - amount);
             storedBaseOre = Math.Min(MaxBaseSiloOre, storedBaseOre + amount);
 
+            Transform targetSilo = siloClusterAnchor;
+            if (siloOrePiles != null && siloOrePiles.Length > 0)
+            {
+                Transform candidate = siloOrePiles[siloCycleIndex % siloOrePiles.Length];
+                siloCycleIndex++;
+                if (candidate != null) targetSilo = candidate;
+            }
+
             if (EconomyManager.Instance != null)
             {
                 EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(Math.Max(5d, Math.Round(amount * 8d))));
             }
+            OnPlayerDepositedOre?.Invoke(targetSilo, amount);
             OnBaseStateChanged?.Invoke();
         }
 

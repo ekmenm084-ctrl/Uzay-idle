@@ -46,9 +46,20 @@ namespace AstroCore.Characters
 
         private CharacterRigController cachedRig;
         private Transform lastChild;
+        private float previousYawDeg;
+        private float previousSpeed;
+        private bool hasFacingOverride;
+        private Vector3 facingOverrideWorldTarget;
 
         public Vector3 CurrentVelocity { get; private set; }
         public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.02f;
+        public CharacterRigController ActiveRig => cachedRig;
+
+        public void SetIdleFacingTarget(bool active, Vector3 worldTarget)
+        {
+            hasFacingOverride = active;
+            facingOverrideWorldTarget = worldTarget;
+        }
 
         private void Awake()
         {
@@ -59,6 +70,10 @@ namespace AstroCore.Characters
             if (cameraRig != null)
             {
                 cameraRig.SetFirstPersonHeroRoot(transform);
+            }
+            if (GetComponent<ColonyHeroActionController>() == null)
+            {
+                gameObject.AddComponent<ColonyHeroActionController>();
             }
             SnapToSurface();
         }
@@ -138,7 +153,18 @@ namespace AstroCore.Characters
 
                 if (cachedRig != null)
                 {
+                    float curYaw = transform.eulerAngles.y;
+                    float yawDelta = Mathf.DeltaAngle(previousYawDeg, curYaw) / Mathf.Max(dt, 0.001f);
+                    previousYawDeg = curYaw;
+
+                    float curSpeed = CurrentVelocity.magnitude;
+                    float accel = (curSpeed - previousSpeed) / Mathf.Max(dt, 0.001f);
+                    previousSpeed = curSpeed;
+
                     cachedRig.SetMovementInputMagnitude(inputMag, useRun);
+                    cachedRig.SetDynamicMotion(
+                        Mathf.Clamp(-yawDelta / 220f, -1f, 1f),
+                        Mathf.Clamp(accel / 28f, -1f, 1f));
                 }
 
                 if (followWithCamera && cameraRig != null)
@@ -148,10 +174,29 @@ namespace AstroCore.Characters
             }
             else
             {
+                float decel = -previousSpeed / Mathf.Max(dt, 0.016f);
+                previousSpeed = 0f;
+                previousYawDeg = transform.eulerAngles.y;
                 CurrentVelocity = Vector3.zero;
+
+                if (hasFacingOverride && dt > 0f)
+                {
+                    Vector3 toTarget = facingOverrideWorldTarget - transform.position;
+                    toTarget.y = 0f;
+                    if (toTarget.sqrMagnitude > 0.04f)
+                    {
+                        Quaternion faceRot = Quaternion.LookRotation(-toTarget.normalized, Vector3.up);
+                        transform.rotation = Quaternion.Slerp(
+                            transform.rotation,
+                            faceRot,
+                            1f - Mathf.Exp(-10f * dt));
+                    }
+                }
+
                 if (cachedRig != null)
                 {
                     cachedRig.SetMovementInputMagnitude(0f, false);
+                    cachedRig.SetDynamicMotion(0f, Mathf.Clamp(decel / 35f, -0.6f, 0f));
                 }
             }
         }

@@ -44,6 +44,9 @@ namespace AstroCore.EditorTools
             Texture2D skyTex = ImportTexture($"{TexDir}/Tex_CosmicNebulaSky.png", srgb: true, clamp: false);
             Texture2D gateTex = ImportTexture($"{TexDir}/Tex_ForcefieldHexBolt.png", srgb: true, clamp: true);
             Texture2D holoTex = ImportTexture($"{TexDir}/Tex_HoloConsoleScreen.png", srgb: true, clamp: true);
+            Texture2D softDiscTex = EnsureSoftParticleDiscTexture($"{TexDir}/Tex_SoftParticleDisc.asset");
+            Shader spriteDefault = Shader.Find("Sprites/Default");
+            if (spriteDefault == null) spriteDefault = unlit;
 
             var m = new Dictionary<string, Material>
             {
@@ -77,10 +80,12 @@ namespace AstroCore.EditorTools
                 ["GlowEmerald"]     = MakeOpaque("Mat_Col_GlowEmerald",     lit, new Color(0.20f, 0.98f, 0.62f), 0.88f, 0.08f, new Color(0.15f, 0.92f, 0.55f) * 2.1f),
                 ["GlowViolet"]      = MakeOpaque("Mat_Col_GlowViolet",      lit, new Color(0.76f, 0.32f, 1.00f), 0.88f, 0.10f, new Color(0.70f, 0.24f, 0.98f) * 2.2f),
 
-                // Şeffaf Cam Silo, Enerji Kapısı ve Kavisli Hologram Ekran Materyalleri
+                // Şeffaf Cam Silo, Enerji Kapısı, Hologram Ekran ve Karakter VFX Materyalleri
                 ["SiloGlass"]       = MakeTransparent("Mat_Col_SiloGlass",       lit,   new Color(0.32f, 0.90f, 0.98f, 0.28f), 0.95f, null, new Color(0.08f, 0.48f, 0.58f)),
                 ["ForcefieldGate"]  = MakeTransparent("Mat_Col_ForcefieldGate",  unlit, new Color(0.55f, 0.96f, 1.00f, 0.62f), 0.90f, gateTex, new Color(0.25f, 0.88f, 1.00f)),
                 ["HoloScreen"]      = MakeTransparent("Mat_Col_HoloScreen",      unlit, new Color(0.52f, 0.96f, 1.00f, 0.72f), 0.92f, holoTex, new Color(0.30f, 0.92f, 1.00f)),
+                ["VfxParticleSoft"] = MakeSpriteParticleMat("Mat_Col_VfxParticleSoft", spriteDefault, softDiscTex),
+                ["VfxPlasmaBeam"]   = MakeTransparent("Mat_Col_VfxPlasmaBeam",   unlit, new Color(0.45f, 0.98f, 1.00f, 0.94f), 0.95f, null, new Color(0.30f, 0.95f, 1.00f) * 2.8f),
             };
 
             if (skyPano != null && skyTex != null)
@@ -1097,6 +1102,56 @@ namespace AstroCore.EditorTools
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emission.Value);
             }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D EnsureSoftParticleDiscTexture(string assetPath)
+        {
+            EnsureFolder("Assets/_Game/Art/Textures");
+            EnsureFolder(TexDir);
+
+            Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+            if (existing != null) return existing;
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Tex_SoftParticleDisc",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float center = (size - 1) * 0.5f;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - r);
+                    a = a * a * (3f - 2f * a);
+                    byte alpha = (byte)Mathf.RoundToInt(a * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+            AssetDatabase.CreateAsset(tex, assetPath);
+            EditorUtility.SetDirty(tex);
+            return tex;
+        }
+
+        private static Material MakeSpriteParticleMat(string name, Shader shader, Texture2D tex)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            Material mat = LoadOrCreateMat(path, shader);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_MainTex") && tex != null) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseMap") && tex != null) mat.SetTexture("_BaseMap", tex);
+            mat.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
         }

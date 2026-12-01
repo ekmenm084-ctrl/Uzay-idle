@@ -9,6 +9,14 @@ namespace AstroCore.Characters
         Run = 2
     }
 
+    public enum CharacterActionMode
+    {
+        None = 0,
+        Mining = 1,
+        Depositing = 2,
+        ConsoleOperate = 3
+    }
+
     /// <summary>
     /// 16 eklemli tam insan iskeleti (Humanoid Rig) prosedürel biyomekanik animasyon kontrolcüsü:
     /// Hips -> Spine -> Chest -> Head
@@ -57,8 +65,31 @@ namespace AstroCore.Characters
         private float targetSpeed01; // 0 = Idle, 0.5 = Walk, 1.0 = Run
         private float currentSpeed01;
 
+        private CharacterActionMode targetActionMode = CharacterActionMode.None;
+        private float actionBlendWeight;
+        private float actionTimer;
+        private float actionRecoilTimer;
+
+        private float targetTurnBank;
+        private float smoothedTurnBank;
+        private float targetAccelPitch;
+        private float smoothedAccelPitch;
+
+        private bool hasLookTarget;
+        private Vector3 lookTargetWorld;
+        private Vector2 smoothedHeadLookAngles; // x = pitch, y = yaw
+        private int lastHalfStepIndex = -1;
+
         public CharacterAnimMode CurrentMode => currentMode;
+        public CharacterActionMode ActiveActionMode => targetActionMode;
         public float CurrentSpeed01 => currentSpeed01;
+        public Transform TorsoPivot => torsoPivot;
+        public Transform RightHandPivot => rightHandPivot;
+        public Transform LeftHandPivot => leftHandPivot;
+        public Transform RightFootPivot => rightFootPivot;
+        public Transform LeftFootPivot => leftFootPivot;
+
+        public event System.Action<bool, Vector3> OnFootstepGrounded;
 
         private void Awake()
         {
@@ -178,18 +209,77 @@ namespace AstroCore.Characters
             }
         }
 
+        public void SetDynamicMotion(float turnBankNormalized, float accelPitchNormalized)
+        {
+            targetTurnBank = Mathf.Clamp(turnBankNormalized, -1f, 1f);
+            targetAccelPitch = Mathf.Clamp(accelPitchNormalized, -1f, 1f);
+        }
+
+        public void SetLookAtTarget(bool active, Vector3 worldPoint)
+        {
+            hasLookTarget = active;
+            if (active)
+            {
+                lookTargetWorld = worldPoint;
+            }
+        }
+
+        public void SetActionMode(CharacterActionMode mode)
+        {
+            targetActionMode = mode;
+        }
+
+        public void TriggerActionPulse()
+        {
+            actionRecoilTimer = 1f;
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime;
             idleTimer += dt;
+            actionTimer += dt;
             currentSpeed01 = Mathf.MoveTowards(currentSpeed01, targetSpeed01, dt * 5.2f);
 
-            // Adım frekansı: Yürümede ~5.8 rad/s, Koşmada ~10.4 rad/s
+            float dampRate = 1f - Mathf.Exp(-10f * Mathf.Max(dt, 0.001f));
+            smoothedTurnBank = Mathf.Lerp(smoothedTurnBank, targetTurnBank, dampRate);
+            smoothedAccelPitch = Mathf.Lerp(smoothedAccelPitch, targetAccelPitch, dampRate);
+
+            bool wantAction = targetActionMode != CharacterActionMode.None && currentSpeed01 < 0.18f;
+            actionBlendWeight = Mathf.MoveTowards(actionBlendWeight, wantAction ? 1f : 0f, dt * 6.5f);
+            if (actionRecoilTimer > 0f)
+            {
+                actionRecoilTimer = Mathf.Max(0f, actionRecoilTimer - dt * 4.5f);
+            }
+
+            // Adım frekansı: Yürümede ~5.8 rad/s, Koşmada ~10.6 rad/s
             float cadence = Mathf.Lerp(5.6f, 10.6f, Mathf.InverseLerp(0.35f, 1.0f, currentSpeed01));
             if (currentSpeed01 > 0.01f)
             {
                 gaitPhase += dt * cadence;
-                if (gaitPhase > Mathf.PI * 200f) gaitPhase -= Mathf.PI * 200f;
+
+                if (currentSpeed01 > 0.22f)
+                {
+                    int halfIdx = Mathf.FloorToInt(gaitPhase / Mathf.PI);
+                    if (halfIdx != lastHalfStepIndex)
+                    {
+                        lastHalfStepIndex = halfIdx;
+                        bool rightStrike = (halfIdx % 2) == 0;
+                        Transform footTf = rightStrike ? rightFootPivot : leftFootPivot;
+                        Vector3 strikePos = footTf != null ? footTf.position : transform.position;
+                        OnFootstepGrounded?.Invoke(rightStrike, strikePos);
+                    }
+                }
+
+                if (gaitPhase > Mathf.PI * 200f)
+                {
+                    gaitPhase -= Mathf.PI * 200f;
+                    lastHalfStepIndex = Mathf.FloorToInt(gaitPhase / Mathf.PI);
+                }
+            }
+            else
+            {
+                lastHalfStepIndex = -1;
             }
 
             EvaluateHumanoidPose(currentSpeed01, dt);
@@ -239,12 +329,14 @@ namespace AstroCore.Characters
             float pelvicRoll = -Mathf.Sin(pR) * Mathf.Lerp(3.2f, 4.8f, runFactor);
             Quaternion locoHipsRot = Quaternion.Euler(0f, pelvicYaw, pelvicRoll);
 
-            // Omurga & Göğüs ters rotasyonu (insan yürüyüşünde omuzlar kalçanın tersine döner!) ve öne eğilim
-            float forwardLean = -Mathf.Lerp(4.5f, 12.5f, runFactor);
+            // Omurga & Göğüs ters rotasyonu + hızlanma öne eğilimi + dönüş yönüne fiziksel yatış (banking)
+            float forwardLean = -Mathf.Lerp(4.5f, 13.5f, runFactor) - (smoothedAccelPitch * 7.5f);
+            float bankRoll = smoothedTurnBank * 10.5f;
             float chestCounterYaw = -Mathf.Sin(pR) * Mathf.Lerp(6.5f, 11.0f, runFactor);
-            float chestRoll = Mathf.Sin(pR) * Mathf.Lerp(2.2f, 4.0f, runFactor);
-            Quaternion locoSpineRot = Quaternion.Euler(forwardLean * 0.45f, chestCounterYaw * 0.45f, chestRoll * 0.4f);
-            Quaternion locoChestRot = Quaternion.Euler(forwardLean * 0.55f, chestCounterYaw * 0.65f, chestRoll * 0.6f);
+            float chestRoll = Mathf.Sin(pR) * Mathf.Lerp(2.2f, 4.0f, runFactor) + bankRoll;
+            locoHipsRot = locoHipsRot * Quaternion.Euler(0f, 0f, bankRoll * 0.45f);
+            Quaternion locoSpineRot = Quaternion.Euler(forwardLean * 0.45f, chestCounterYaw * 0.45f, chestRoll * 0.45f);
+            Quaternion locoChestRot = Quaternion.Euler(forwardLean * 0.55f, chestCounterYaw * 0.65f, chestRoll * 0.65f);
 
             // Baş ufuk sabitlemesi (gövde dönerken baş ileriye odaklanır)
             Quaternion locoHeadRot = Quaternion.Euler(-forwardLean * 0.65f + vertBounce * 1.8f, -chestCounterYaw * 0.72f, -chestRoll * 0.5f);
@@ -279,44 +371,180 @@ namespace AstroCore.Characters
                     out locoLUpArm, out locoLForearm, out locoLHand);
             }
 
-            // --- 3. IDLE <-> LOCOMOTION KESİNTİSİZ KARIŞTIRMA (BLEND) ---
+            // --- 3. IDLE <-> LOCOMOTION <-> EYLEM (KAZI / DEPO / KONSOL) KARIŞTIRMA ---
             float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(move01 / 0.35f));
             float slerpRate = 1f - Mathf.Exp(-18f * Mathf.Max(dt, 0.001f));
 
-            if (hipsPivot != null)
+            Vector3 finalHipsOffset = Vector3.Lerp(idleHipsOffset, locoHipsOffset, w);
+            Quaternion finalHipsRot = Quaternion.Slerp(idleHipsRot, locoHipsRot, w);
+            Quaternion finalSpineRot = Quaternion.Slerp(idleSpineRot, locoSpineRot, w);
+            Quaternion finalChestRot = Quaternion.Slerp(idleChestRot, locoChestRot, w);
+            Quaternion finalHeadRot = Quaternion.Slerp(idleHeadRot, locoHeadRot, w);
+
+            Quaternion finalRUpArm = Quaternion.Slerp(idleRUpArm, locoRUpArm, w);
+            Quaternion finalRForearm = Quaternion.Slerp(idleRForearm, locoRForearm, w);
+            Quaternion finalRHand = Quaternion.Slerp(idleRHand, locoRHand, w);
+
+            Quaternion finalLUpArm = Quaternion.Slerp(idleLUpArm, locoLUpArm, w);
+            Quaternion finalLForearm = Quaternion.Slerp(idleLForearm, locoLForearm, w);
+            Quaternion finalLHand = Quaternion.Slerp(idleLHand, locoLHand, w);
+
+            Quaternion finalRThigh = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rHipX, 0f, -1.2f), w);
+            Quaternion finalRShin = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rKneeX, 0f, 0f), w);
+            Quaternion finalRFoot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rFootX, 0f, 0f), w);
+
+            Quaternion finalLThigh = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lHipX, 0f, 1.2f), w);
+            Quaternion finalLShin = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lKneeX, 0f, 0f), w);
+            Quaternion finalLFoot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lFootX, 0f, 0f), w);
+
+            if (actionBlendWeight > 0.001f)
             {
-                Vector3 targetPos = baseHipsLocalPos + Vector3.Lerp(idleHipsOffset, locoHipsOffset, w);
-                hipsPivot.localPosition = Vector3.Lerp(hipsPivot.localPosition, targetPos, slerpRate);
-                hipsPivot.localRotation = Quaternion.Slerp(hipsPivot.localRotation, Quaternion.Slerp(idleHipsRot, locoHipsRot, w), slerpRate);
+                EvaluateActionOverlay(
+                    actionBlendWeight,
+                    ref finalHipsOffset, ref finalHipsRot, ref finalSpineRot, ref finalChestRot, ref finalHeadRot,
+                    ref finalRUpArm, ref finalRForearm, ref finalRHand,
+                    ref finalLUpArm, ref finalLForearm, ref finalLHand,
+                    ref finalRThigh, ref finalRShin, ref finalLThigh, ref finalLShin);
             }
 
-            ApplyJoint(spinePivot, Quaternion.Slerp(idleSpineRot, locoSpineRot, w), slerpRate);
-            ApplyJoint(torsoPivot, Quaternion.Slerp(idleChestRot, locoChestRot, w), slerpRate);
-            ApplyJoint(headPivot, Quaternion.Slerp(idleHeadRot, locoHeadRot, w), slerpRate);
+            // Kafa hedef takibi (yakındaki maden damarı, üs kapısı veya hologram konsola doğal bakış)
+            Vector2 desiredHeadAngles = Vector2.zero;
+            if (hasLookTarget && torsoPivot != null)
+            {
+                Vector3 localTarget = transform.InverseTransformPoint(lookTargetWorld) - new Vector3(0f, 1.35f, 0f);
+                // Karakterin ön yüzü -Z olduğu için ileri bileşen -localTarget.z'dir
+                float fwdZ = -localTarget.z;
+                if (fwdZ > 0.15f)
+                {
+                    float yaw = Mathf.Atan2(-localTarget.x, fwdZ) * Mathf.Rad2Deg;
+                    float horizDist = Mathf.Sqrt(localTarget.x * localTarget.x + fwdZ * fwdZ);
+                    float pitch = -Mathf.Atan2(localTarget.y, Mathf.Max(0.2f, horizDist)) * Mathf.Rad2Deg;
+                    desiredHeadAngles = new Vector2(
+                        Mathf.Clamp(pitch, -22f, 24f),
+                        Mathf.Clamp(yaw, -48f, 48f));
+                }
+            }
+            smoothedHeadLookAngles = Vector2.Lerp(smoothedHeadLookAngles, desiredHeadAngles, 1f - Mathf.Exp(-8f * Mathf.Max(dt, 0.001f)));
+            finalHeadRot = finalHeadRot * Quaternion.Euler(smoothedHeadLookAngles.x, smoothedHeadLookAngles.y, 0f);
 
-            ApplyJoint(rightUpperArmPivot, Quaternion.Slerp(idleRUpArm, locoRUpArm, w), slerpRate);
-            ApplyJoint(rightForearmPivot, Quaternion.Slerp(idleRForearm, locoRForearm, w), slerpRate);
-            ApplyJoint(rightHandPivot, Quaternion.Slerp(idleRHand, locoRHand, w), slerpRate);
+            if (hipsPivot != null)
+            {
+                Vector3 targetPos = baseHipsLocalPos + finalHipsOffset;
+                hipsPivot.localPosition = Vector3.Lerp(hipsPivot.localPosition, targetPos, slerpRate);
+                hipsPivot.localRotation = Quaternion.Slerp(hipsPivot.localRotation, finalHipsRot, slerpRate);
+            }
 
-            ApplyJoint(leftUpperArmPivot, Quaternion.Slerp(idleLUpArm, locoLUpArm, w), slerpRate);
-            ApplyJoint(leftForearmPivot, Quaternion.Slerp(idleLForearm, locoLForearm, w), slerpRate);
-            ApplyJoint(leftHandPivot, Quaternion.Slerp(idleLHand, locoLHand, w), slerpRate);
+            ApplyJoint(spinePivot, finalSpineRot, slerpRate);
+            ApplyJoint(torsoPivot, finalChestRot, slerpRate);
+            ApplyJoint(headPivot, finalHeadRot, slerpRate);
 
-            Quaternion rThighRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rHipX, 0f, -1.2f), w);
-            Quaternion rShinRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rKneeX, 0f, 0f), w);
-            Quaternion rFootRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(rFootX, 0f, 0f), w);
+            ApplyJoint(rightUpperArmPivot, finalRUpArm, slerpRate);
+            ApplyJoint(rightForearmPivot, finalRForearm, slerpRate);
+            ApplyJoint(rightHandPivot, finalRHand, slerpRate);
 
-            Quaternion lThighRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lHipX, 0f, 1.2f), w);
-            Quaternion lShinRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lKneeX, 0f, 0f), w);
-            Quaternion lFootRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(lFootX, 0f, 0f), w);
+            ApplyJoint(leftUpperArmPivot, finalLUpArm, slerpRate);
+            ApplyJoint(leftForearmPivot, finalLForearm, slerpRate);
+            ApplyJoint(leftHandPivot, finalLHand, slerpRate);
 
-            ApplyJoint(rightThighPivot, rThighRot, slerpRate);
-            ApplyJoint(rightShinPivot, rShinRot, slerpRate);
-            ApplyJoint(rightFootPivot, rFootRot, slerpRate);
+            ApplyJoint(rightThighPivot, finalRThigh, slerpRate);
+            ApplyJoint(rightShinPivot, finalRShin, slerpRate);
+            ApplyJoint(rightFootPivot, finalRFoot, slerpRate);
 
-            ApplyJoint(leftThighPivot, lThighRot, slerpRate);
-            ApplyJoint(leftShinPivot, lShinRot, slerpRate);
-            ApplyJoint(leftFootPivot, lFootRot, slerpRate);
+            ApplyJoint(leftThighPivot, finalLThigh, slerpRate);
+            ApplyJoint(leftShinPivot, finalLShin, slerpRate);
+            ApplyJoint(leftFootPivot, finalLFoot, slerpRate);
+        }
+
+        private void EvaluateActionOverlay(
+            float weight,
+            ref Vector3 hipsOff, ref Quaternion hipsRot, ref Quaternion spineRot, ref Quaternion chestRot, ref Quaternion headRot,
+            ref Quaternion rUp, ref Quaternion rFore, ref Quaternion rHand,
+            ref Quaternion lUp, ref Quaternion lFore, ref Quaternion lHand,
+            ref Quaternion rThigh, ref Quaternion rShin, ref Quaternion lThigh, ref Quaternion lShin)
+        {
+            float recoilKick = Mathf.Sin(actionRecoilTimer * Mathf.PI);
+
+            if (targetActionMode == CharacterActionMode.Mining)
+            {
+                // Aktif Plazma Kazı / Matkap Kesim Duruşu: Sağlam çömelme + çift el kesici + yüksek frekanslı geri tepme titreşimi
+                float drillVib = Mathf.Sin(actionTimer * 36f) * 2.4f;
+                float sweepYaw = Mathf.Sin(actionTimer * 3.4f) * 9.5f;
+                float pump = Mathf.Sin(actionTimer * 7.2f);
+
+                Vector3 mineHipsOff = new Vector3(0f, -0.048f + pump * 0.012f + recoilKick * 0.016f, recoilKick * 0.020f);
+                Quaternion mineHipsRot = Quaternion.Euler(0f, -10f + sweepYaw * 0.25f, 0f);
+                Quaternion mineSpineRot = Quaternion.Euler(-9f + recoilKick * 3.5f, 5f + sweepYaw * 0.35f, 0f);
+                Quaternion mineChestRot = Quaternion.Euler(-13f + recoilKick * 4.5f, 8f + sweepYaw * 0.55f, drillVib * 0.35f);
+                Quaternion mineHeadRot = Quaternion.Euler(14f, -sweepYaw * 0.35f, 0f);
+
+                Quaternion mineRUp = Quaternion.Euler(54f + drillVib - recoilKick * 8f, -14f + sweepYaw, 8f);
+                Quaternion mineRFore = Quaternion.Euler(38f + recoilKick * 10f - drillVib * 0.8f, 0f, 0f);
+                Quaternion mineRHand = Quaternion.Euler(-8f + drillVib, 0f, 0f);
+
+                Quaternion mineLUp = Quaternion.Euler(58f - drillVib - recoilKick * 7f, 24f + sweepYaw, -10f);
+                Quaternion mineLFore = Quaternion.Euler(44f + recoilKick * 9f + drillVib * 0.8f, 0f, 0f);
+                Quaternion mineLHand = Quaternion.Euler(-6f, 0f, 0f);
+
+                Quaternion mineRThigh = Quaternion.Euler(14f, 0f, -4f);
+                Quaternion mineRShin = Quaternion.Euler(-22f, 0f, 0f);
+                Quaternion mineLThigh = Quaternion.Euler(10f, 0f, 4f);
+                Quaternion mineLShin = Quaternion.Euler(-18f, 0f, 0f);
+
+                hipsOff = Vector3.Lerp(hipsOff, mineHipsOff, weight);
+                hipsRot = Quaternion.Slerp(hipsRot, mineHipsRot, weight);
+                spineRot = Quaternion.Slerp(spineRot, mineSpineRot, weight);
+                chestRot = Quaternion.Slerp(chestRot, mineChestRot, weight);
+                headRot = Quaternion.Slerp(headRot, mineHeadRot, weight);
+                rUp = Quaternion.Slerp(rUp, mineRUp, weight);
+                rFore = Quaternion.Slerp(rFore, mineRFore, weight);
+                rHand = Quaternion.Slerp(rHand, mineRHand, weight);
+                lUp = Quaternion.Slerp(lUp, mineLUp, weight);
+                lFore = Quaternion.Slerp(lFore, mineLFore, weight);
+                lHand = Quaternion.Slerp(lHand, mineLHand, weight);
+                rThigh = Quaternion.Slerp(rThigh, mineRThigh, weight);
+                rShin = Quaternion.Slerp(rShin, mineRShin, weight);
+                lThigh = Quaternion.Slerp(lThigh, mineLThigh, weight);
+                lShin = Quaternion.Slerp(lShin, mineLShin, weight);
+            }
+            else if (targetActionMode == CharacterActionMode.Depositing)
+            {
+                // Sırt çantasından cam silolara kristal fırlatılırken canlı omuz/gövde aktarımı
+                float heave = Mathf.Sin(actionTimer * 8.5f);
+                Vector3 depHipsOff = new Vector3(0f, heave * 0.022f + recoilKick * 0.025f, 0f);
+                Quaternion depChestRot = Quaternion.Euler(-8f - recoilKick * 6f, heave * 6f, 0f);
+                Quaternion depRUp = Quaternion.Euler(34f + recoilKick * 18f, -10f, 12f);
+                Quaternion depRFore = Quaternion.Euler(42f, 0f, 0f);
+                Quaternion depLUp = Quaternion.Euler(34f + recoilKick * 18f, 10f, -12f);
+                Quaternion depLFore = Quaternion.Euler(42f, 0f, 0f);
+
+                hipsOff = Vector3.Lerp(hipsOff, depHipsOff, weight);
+                chestRot = Quaternion.Slerp(chestRot, depChestRot, weight);
+                rUp = Quaternion.Slerp(rUp, depRUp, weight);
+                rFore = Quaternion.Slerp(rFore, depRFore, weight);
+                lUp = Quaternion.Slerp(lUp, depLUp, weight);
+                lFore = Quaternion.Slerp(lFore, depLFore, weight);
+            }
+            else if (targetActionMode == CharacterActionMode.ConsoleOperate)
+            {
+                // Kavisli Hologram Konsol başında veri inceleme & dokunmatik komut hareketi
+                float scan = Mathf.Sin(actionTimer * 3.2f);
+                float tap = Mathf.Abs(Mathf.Sin(actionTimer * 7.4f));
+                Quaternion conSpine = Quaternion.Euler(-5f, scan * 4f, 0f);
+                Quaternion conChest = Quaternion.Euler(-7f, scan * 7f, 0f);
+                Quaternion conRUp = Quaternion.Euler(46f + tap * 6f, scan * 16f - 6f, 6f);
+                Quaternion conRFore = Quaternion.Euler(48f - tap * 8f, 0f, 0f);
+                Quaternion conRHand = Quaternion.Euler(-12f + tap * 14f, 0f, 0f);
+                Quaternion conLUp = Quaternion.Euler(28f, 12f, -6f);
+                Quaternion conLFore = Quaternion.Euler(52f, 0f, 0f);
+
+                spineRot = Quaternion.Slerp(spineRot, conSpine, weight);
+                chestRot = Quaternion.Slerp(chestRot, conChest, weight);
+                rUp = Quaternion.Slerp(rUp, conRUp, weight);
+                rFore = Quaternion.Slerp(rFore, conRFore, weight);
+                rHand = Quaternion.Slerp(rHand, conRHand, weight);
+                lUp = Quaternion.Slerp(lUp, conLUp, weight);
+                lFore = Quaternion.Slerp(lFore, conLFore, weight);
+            }
         }
 
         private static void EvaluateHumanLeg(float phase, float runFactor, out float hipX, out float kneeX, out float footX)

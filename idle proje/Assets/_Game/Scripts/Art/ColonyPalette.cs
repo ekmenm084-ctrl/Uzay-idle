@@ -21,6 +21,9 @@ namespace AstroCore.Art
 
         // Enerji, Kristal ve Işıklandırma
         public static readonly Color CrystalCyan = FromHex(0x19, 0xE6, 0xFF);        // #19E6FF Kuantum Kristal Camgöbeği
+        public static readonly Color CrystalGold = FromHex(0xFF, 0xD8, 0x3B);        // #FFD83B Altın Cevher Parıltısı
+        public static readonly Color SparkOrange = FromHex(0xFF, 0x8E, 0x29);        // #FF8E29 Plazma Kesim Kıvılcımı
+        public static readonly Color DustTerracotta = FromHex(0xCF, 0x6B, 0x46);     // #CF6B46 Adım Mars Tozu Açık Ton
         public static readonly Color SunlightWarm = FromHex(0xFF, 0xEC, 0xD4);       // #FFECD4 Sıcak Güneş Anahtar Işığı
         public static readonly Color AmbientSky = FromHex(0x3B, 0x4F, 0x7A);         // #3B4F7A Soğuk Gökyüzü Yansıması
         public static readonly Color AmbientEquator = FromHex(0x52, 0x43, 0x4E);     // #52434E Dengeli Orta Ton

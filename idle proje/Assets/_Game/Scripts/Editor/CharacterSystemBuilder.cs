@@ -128,6 +128,22 @@ namespace AstroCore.EditorTools
             locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());
             EditorUtility.SetDirty(locomotion);
 
+            var actionCtrl = spawnGo.AddComponent<ColonyHeroActionController>();
+            var colonyMeshes = ColonyHabitatMeshBuilder.BuildOrLoadAllMeshes();
+            var colonyMats = ColonyWorldVisualBuilder.EnsureColonyMaterials();
+            actionCtrl.ConfigureAssets(
+                colonyMeshes["CrystalChunk"],
+                colonyMeshes["BevelBox_Unit"],
+                colonyMeshes["BevelBox_Flat"],
+                colonyMats["SlateTrim"],
+                colonyMats["CeramicWhite"],
+                colonyMats["HabitatOrange"],
+                colonyMats["GlowCyan"],
+                colonyMats["GlowGold"],
+                colonyMats["VfxParticleSoft"],
+                colonyMats["VfxPlasmaBeam"]);
+            EditorUtility.SetDirty(actionCtrl);
+
             var charMgr = coreRoot.GetComponentInChildren<CharacterManager>(true);
             if (charMgr == null)
             {
