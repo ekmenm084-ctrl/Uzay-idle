@@ -120,7 +120,8 @@ namespace AstroCore.EditorTools
                 defOrtho: 48f,
                 orthoLimits: new Vector2(10f, 130f),
                 boundsX: new Vector2(-180f, 180f),
-                boundsZ: new Vector2(-180f, 180f));
+                boundsZ: new Vector2(-180f, 180f),
+                fpEyeHeight: 2.96f);
             EditorUtility.SetDirty(camRig);
             if (camRig.TargetCamera != null)
             {

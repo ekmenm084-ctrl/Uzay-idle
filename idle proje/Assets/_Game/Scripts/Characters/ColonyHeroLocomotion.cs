@@ -234,7 +234,7 @@ namespace AstroCore.Characters
                 xz = xz / distFromCenter * planetWalkableRadius;
             }
 
-            const float heroRadius = 0.38f;
+            const float heroRadius = 0.38f * 2.0f;
 
             // 5x Üs duvar segmentleri (Ön kapı boşluğundan içeri rahatça girilir, duvarların içinden geçilmez)
             const float wallHalfThickness = 0.22f * StructureScale;

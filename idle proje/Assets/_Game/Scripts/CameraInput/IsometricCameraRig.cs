@@ -25,9 +25,9 @@ namespace AstroCore.CameraInput
         [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.14f;
         [SerializeField, Range(0.05f, 0.5f)] private float zoomSmoothTime = 0.12f;
 
-        [Header("1. Şahıs (FPS) Bakış Ayarları")]
+        [Header("1. Şahıs (FPS) Bakış Ayarları (2x Karakter Boyutu)")]
         [SerializeField] private float firstPersonFov = 68f;
-        [SerializeField] private float firstPersonEyeHeight = 1.48f;
+        [SerializeField] private float firstPersonEyeHeight = 2.96f;
         [SerializeField] private float freeLookSensitivity = 0.18f;
 
         private Vector3 desiredPivotPosition;
@@ -230,13 +230,15 @@ namespace AstroCore.CameraInput
             float defOrtho,
             Vector2 orthoLimits,
             Vector2 boundsX,
-            Vector2 boundsZ)
+            Vector2 boundsZ,
+            float fpEyeHeight = 2.96f)
         {
             cameraDistance = camDist;
             defaultOrthoSize = defOrtho;
             orthoSizeLimits = orthoLimits;
             panBoundsX = boundsX;
             panBoundsZ = boundsZ;
+            firstPersonEyeHeight = fpEyeHeight;
             desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
             desiredPivotPosition = ClampPivot(desiredPivotPosition);
             ApplyImmediate();
@@ -329,8 +331,8 @@ namespace AstroCore.CameraInput
         private void PositionFirstPersonCamera()
         {
             Vector3 basePos = firstPersonHeroRoot != null ? firstPersonHeroRoot.position : transform.position;
-            float bobY = Mathf.Sin(fpBobPhase) * 0.045f * fpBobBlend;
-            float bobX = Mathf.Cos(fpBobPhase * 0.5f) * 0.022f * fpBobBlend;
+            float bobY = Mathf.Sin(fpBobPhase) * 0.090f * fpBobBlend;
+            float bobX = Mathf.Cos(fpBobPhase * 0.5f) * 0.044f * fpBobBlend;
 
             Quaternion lookRot = Quaternion.Euler(fpPitch, fpYaw, 0f);
             Vector3 eyePos = basePos + Vector3.up * (firstPersonEyeHeight + bobY) + (lookRot * Vector3.right * bobX);

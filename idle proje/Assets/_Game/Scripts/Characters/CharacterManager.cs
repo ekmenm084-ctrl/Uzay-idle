@@ -109,7 +109,8 @@ namespace AstroCore.Characters
             spawnedColonyCharacter.name = $"ActiveHero_{def.characterId}";
             spawnedColonyCharacter.transform.localPosition = Vector3.zero;
             spawnedColonyCharacter.transform.localRotation = Quaternion.identity;
-            spawnedColonyCharacter.transform.localScale = Vector3.one * 1.45f;
+            // Oyun içi koloni karakteri önceki (1.45f) boyutunun tam 2 katı (2.90f) olarak ölçeklenir
+            spawnedColonyCharacter.transform.localScale = Vector3.one * (1.45f * 2.0f);
         }
     }
 }
