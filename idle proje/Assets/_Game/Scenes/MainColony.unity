@@ -24839,7 +24839,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a70d45750c3a2964391af84ec1395cac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AstroCore.Runtime::AstroCore.Economy.EconomyManager
-  startingCredits: 50
+  startingCredits: 0
 --- !u!1001 &917878173
 PrefabInstance:
   m_ObjectHideFlags: 0

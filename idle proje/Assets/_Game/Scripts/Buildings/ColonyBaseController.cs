@@ -60,7 +60,7 @@ namespace AstroCore.Buildings
         private bool pointerOutsideUi;
 
         private double carriedPlayerOre;
-        private double storedBaseOre = 35d;
+        private double storedBaseOre = 0d;
         private int siloStorageLevel = 1;
         private float harvestTickTimer;
         private float depositTickTimer;
@@ -335,7 +335,7 @@ namespace AstroCore.Buildings
             }
 
             MiningStation foundMine = null;
-            if (!IsHeroInsideBase && carriedPlayerOre < MaxPlayerCarryOre - 0.01d && sceneMines != null)
+            if (!IsHeroInsideBase && sceneMines != null)
             {
                 float bestDist = float.MaxValue;
                 for (int i = 0; i < sceneMines.Length; i++)
@@ -362,13 +362,38 @@ namespace AstroCore.Buildings
                 if (harvestTickTimer >= 0.34f)
                 {
                     harvestTickTimer = 0f;
-                    double room = MaxPlayerCarryOre - carriedPlayerOre;
+                    double room = Math.Max(0d, MaxPlayerCarryOre - carriedPlayerOre);
                     double perTickCap = Math.Max(4d, MaxPlayerCarryOre * 0.18d);
                     double desired = Math.Min(perTickCap, Math.Max(2.5d, foundMine.ProductionPerSecond * 0.45d));
-                    double gather = Math.Min(room, desired);
-                    BigNumber pulled = foundMine.ExtractOre(new BigNumber(gather));
-                    double gained = Math.Min(room, Math.Max(2.0d, pulled.ToDouble()));
-                    carriedPlayerOre = Math.Min(MaxPlayerCarryOre, carriedPlayerOre + gained);
+                    BigNumber pulled = foundMine.ExtractOre(new BigNumber(desired));
+                    double gained = Math.Max(2.0d, pulled.ToDouble());
+
+                    if (room > 0.01d)
+                    {
+                        carriedPlayerOre = Math.Min(MaxPlayerCarryOre, carriedPlayerOre + Math.Min(room, gained));
+                    }
+
+                    if (EconomyManager.Instance != null)
+                    {
+                        double unitValue = foundMine.Resource != null ? foundMine.Resource.rawUnitValue : 6d;
+                        double creditReward = Math.Max(5d, Math.Round(gained * unitValue));
+                        EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditReward));
+
+                        double shardReward = Math.Max(1d, Math.Floor(gained * 0.5d));
+                        EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
+
+                        bool isSecondMine = foundMine.name.Contains("02") || foundMine.transform.position.x > 0f;
+                        if (isSecondMine)
+                        {
+                            EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(1d));
+                        }
+                    }
+
+                    if (Planets.PlanetManager.Instance != null)
+                    {
+                        Planets.PlanetManager.Instance.RecordMinedProgress(gained);
+                    }
+
                     OnPlayerHarvestedOre?.Invoke(foundMine, gained);
                     OnBaseStateChanged?.Invoke();
                 }
@@ -395,6 +420,13 @@ namespace AstroCore.Buildings
                     }
                 }
             }
+        }
+
+        public void ResetOres()
+        {
+            carriedPlayerOre = 0d;
+            storedBaseOre = 0d;
+            OnBaseStateChanged?.Invoke();
         }
 
         public int DepositAllCarriedOreNow()

@@ -15,7 +15,7 @@ namespace AstroCore.Economy
         public static EconomyManager Instance { get; private set; }
 
         [Header("Başlangıç Bakiyeleri")]
-        [SerializeField] private double startingCredits = 50d;
+        [SerializeField] private double startingCredits = 0d;
 
         private readonly Dictionary<CurrencyType, BigNumber> balances = new Dictionary<CurrencyType, BigNumber>(4);
 
@@ -47,6 +47,9 @@ namespace AstroCore.Economy
             balances[CurrencyType.GalacticCredits] = new BigNumber(startingCredits);
             balances[CurrencyType.ResearchPoints] = BigNumber.Zero;
             balances[CurrencyType.QuantumCores] = BigNumber.Zero;
+            balances[CurrencyType.CrystalShards] = BigNumber.Zero;
+            balances[CurrencyType.PlasmaFuel] = BigNumber.Zero;
+            balances[CurrencyType.GoldIngots] = BigNumber.Zero;
         }
 
         public BigNumber GetBalance(CurrencyType currency)

@@ -30,11 +30,11 @@ namespace AstroCore.SaveSystem
         public long lastSaveUtcTicks;
 
         // Ekonomi
-        public double creditsMantissa = 50d;
+        public double creditsMantissa = 0d;
         public int creditsExponent = 0;
-        public double shardsMantissa = 10d;
+        public double shardsMantissa = 0d;
         public int shardsExponent = 0;
-        public double fuelMantissa = 5d;
+        public double fuelMantissa = 0d;
         public int fuelExponent = 0;
         public double goldMantissa = 0d;
         public int goldExponent = 0;
@@ -279,10 +279,15 @@ namespace AstroCore.SaveSystem
 
             if (EconomyManager.Instance != null)
             {
-                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.GalacticCredits, new BigNumber(50));
-                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.CrystalShards, new BigNumber(10));
-                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.PlasmaFuel, new BigNumber(5));
+                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.GalacticCredits, BigNumber.Zero);
+                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.CrystalShards, BigNumber.Zero);
+                EconomyManager.Instance.SetBalanceForRestore(CurrencyType.PlasmaFuel, BigNumber.Zero);
                 EconomyManager.Instance.SetBalanceForRestore(CurrencyType.GoldIngots, BigNumber.Zero);
+            }
+
+            if (ColonyBaseController.Instance != null)
+            {
+                ColonyBaseController.Instance.ResetOres();
             }
 
             if (UpgradeManager.Instance != null)
