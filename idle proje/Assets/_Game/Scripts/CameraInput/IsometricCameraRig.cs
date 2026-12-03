@@ -1,4 +1,5 @@
 using System;
+using AstroCore.Planets;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -7,22 +8,24 @@ using UnityEngine.Rendering;
 namespace AstroCore.CameraInput
 {
     /// <summary>
-    /// 3D İzometrik (Orthographic) ve 1. Şahıs (Perspective FPS) çift modlu koloni kamera sistemi.
+    /// 360° Tam Küresel Gezegen üzerinde paralel taşınan (parallel-transported)
+    /// 3D İzometrik (Orthographic) ve 1. Şahıs (Perspective FPS) çift modlu kamera ve güneş takip sistemi.
     /// </summary>
     [ExecuteAlways]
     public sealed class IsometricCameraRig : MonoBehaviour
     {
         [Header("İzometrik Açı ve Kadraj")]
         [SerializeField] private Camera targetCamera;
+        [SerializeField] private Light directionalSunLight;
         [SerializeField] private Vector3 isometricEulerAngles = new Vector3(38f, 45f, 0f);
-        [SerializeField] private float cameraDistance = 240f;
-        [SerializeField, Range(8f, 160f)] private float defaultOrthoSize = 48f;
-        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(10f, 160f);
+        [SerializeField] private float cameraDistance = 260f;
+        [SerializeField, Range(8f, 300f)] private float defaultOrthoSize = 48f;
+        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(10f, 280f);
 
-        [Header("Harita Sınırları (20x Geniş Harita) ve Yumuşatma")]
+        [Header("Yumuşatma (Küresel Takip)")]
         [SerializeField] private Vector2 panBoundsX = new Vector2(-360f, 360f);
         [SerializeField] private Vector2 panBoundsZ = new Vector2(-360f, 360f);
-        [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.14f;
+        [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.12f;
         [SerializeField, Range(0.05f, 0.5f)] private float zoomSmoothTime = 0.12f;
 
         [Header("1. Şahıs (FPS) Bakış Ayarları (2x Karakter Boyutu)")]
@@ -30,14 +33,21 @@ namespace AstroCore.CameraInput
         [SerializeField] private float firstPersonEyeHeight = 2.96f;
         [SerializeField] private float freeLookSensitivity = 0.18f;
 
+        private static readonly Vector3 DefaultSunEuler = new Vector3(42f, -35f, 0f);
+
         private Vector3 desiredPivotPosition;
         private Vector3 pivotVelocity;
         private float desiredOrthoSize;
         private float zoomVelocity;
 
+        private Vector3 pivotUp = Vector3.up;
+        private Quaternion tangentFrameRotation = Quaternion.identity;
+
         private Transform firstPersonHeroRoot;
         private bool isFirstPerson;
         private bool hasEnteredFirstPersonOnce;
+        private Vector3 fpsUp = Vector3.up;
+        private Quaternion fpsFrameRotation = Quaternion.identity;
         private float fpYaw;
         private float fpPitch = 4f;
         private float fpBobPhase;
@@ -49,25 +59,40 @@ namespace AstroCore.CameraInput
         public float CurrentOrthoSize => targetCamera != null ? targetCamera.orthographicSize : defaultOrthoSize;
         public bool IsFirstPerson => isFirstPerson;
         public float FirstPersonYaw => fpYaw;
-        public Vector3 FirstPersonPlanarForward => Quaternion.Euler(0f, fpYaw, 0f) * Vector3.forward;
+        public Vector3 PivotUp => pivotUp;
+        public Quaternion TangentFrameRotation => tangentFrameRotation;
+
+        public Vector3 IsometricTangentForward =>
+            tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.forward);
+
+        public Vector3 IsometricTangentRight =>
+            tangentFrameRotation * (Quaternion.Euler(0f, isometricEulerAngles.y, 0f) * Vector3.right);
+
+        public Quaternion FirstPersonWorldYawRotation =>
+            fpsFrameRotation * Quaternion.Euler(0f, fpYaw, 0f);
+
+        public Vector3 FirstPersonPlanarForward =>
+            FirstPersonWorldYawRotation * Vector3.forward;
 
         public event Action<bool> OnViewModeChanged;
 
         private void Awake()
         {
             EnsureCameraReference();
-            desiredPivotPosition = ClampPivot(transform.position);
+            desiredPivotPosition = ProjectPivotToSphere(transform.position);
             desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
+            ResetSphericalFrameAt(desiredPivotPosition);
             ApplyImmediate();
         }
 
         private void OnValidate()
         {
             EnsureCameraReference();
-            desiredPivotPosition = ClampPivot(transform.position);
+            desiredPivotPosition = ProjectPivotToSphere(transform.position);
             desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
             if (!Application.isPlaying)
             {
+                ResetSphericalFrameAt(desiredPivotPosition);
                 ApplyImmediate();
             }
         }
@@ -90,6 +115,8 @@ namespace AstroCore.CameraInput
                 return;
             }
 
+            EnsureSunLightReference();
+
             if (isFirstPerson)
             {
                 EnsureFirstPersonHeroRoot();
@@ -101,11 +128,14 @@ namespace AstroCore.CameraInput
 
             HandleIsometricScrollZoom();
 
-            transform.position = Vector3.SmoothDamp(
+            Vector3 smoothed = Vector3.SmoothDamp(
                 transform.position,
                 desiredPivotPosition,
                 ref pivotVelocity,
                 panSmoothTime);
+
+            transform.position = ProjectPivotToSphere(smoothed);
+            TransportPivotFrameTo(transform.position);
 
             targetCamera.orthographicSize = Mathf.SmoothDamp(
                 targetCamera.orthographicSize,
@@ -114,6 +144,7 @@ namespace AstroCore.CameraInput
                 zoomSmoothTime);
 
             PositionCameraTransform();
+            UpdateSunLightRotation(tangentFrameRotation);
         }
 
         public void SetFirstPersonHeroRoot(Transform heroRoot)
@@ -129,6 +160,7 @@ namespace AstroCore.CameraInput
         public void SetFirstPerson(bool enable)
         {
             EnsureCameraReference();
+            EnsureSunLightReference();
             EnsureFirstPersonHeroRoot();
             if (targetCamera == null) return;
 
@@ -137,34 +169,41 @@ namespace AstroCore.CameraInput
 
             if (isFirstPerson)
             {
-                Vector3 fwd = Vector3.forward;
+                Vector3 heroPos = firstPersonHeroRoot != null ? firstPersonHeroRoot.position : transform.position;
+                fpsUp = SphericalPlanetMath.GetSurfaceNormal(heroPos);
+                fpsFrameRotation = ParallelTransport(tangentFrameRotation, pivotUp, fpsUp);
+
+                Vector3 worldFwd = fpsFrameRotation * Vector3.forward;
                 if (firstPersonHeroRoot != null)
                 {
                     // Karakter mesh'inin ön yüzü -Z olduğu için dünya üzerindeki bakış yönü -forward'dır
-                    fwd = Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, Vector3.up);
-                    if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
-                    fwd.Normalize();
-
-                    if (!hasEnteredFirstPersonOnce)
+                    Vector3 heroFwd = Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, fpsUp);
+                    if (heroFwd.sqrMagnitude > 1e-4f)
                     {
-                        Vector3 toCenter = new Vector3(-firstPersonHeroRoot.position.x, 0f, -firstPersonHeroRoot.position.z);
-                        if (toCenter.sqrMagnitude > 0.25f && Vector3.Dot(fwd, toCenter.normalized) < 0.1f)
+                        worldFwd = heroFwd.normalized;
+                    }
+
+                    if (!hasEnteredFirstPersonOnce && heroPos.y > -10f)
+                    {
+                        Vector3 toBase = Vector3.ProjectOnPlane(-heroPos, fpsUp);
+                        if (toBase.sqrMagnitude > 0.25f && Vector3.Dot(worldFwd, toBase.normalized) < 0.1f)
                         {
-                            fwd = toCenter.normalized;
-                            firstPersonHeroRoot.rotation = Quaternion.LookRotation(-fwd, Vector3.up);
+                            worldFwd = toBase.normalized;
+                            firstPersonHeroRoot.rotation = Quaternion.LookRotation(-worldFwd, fpsUp);
                         }
                         hasEnteredFirstPersonOnce = true;
                     }
                 }
 
-                fpYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+                Vector3 localFwd = Quaternion.Inverse(fpsFrameRotation) * worldFwd;
+                fpYaw = Mathf.Atan2(localFwd.x, localFwd.z) * Mathf.Rad2Deg;
                 fpPitch = 4f;
                 fpBobBlend = 0f;
 
                 targetCamera.orthographic = false;
                 targetCamera.fieldOfView = firstPersonFov;
                 targetCamera.nearClipPlane = 0.08f;
-                targetCamera.farClipPlane = 2000f;
+                targetCamera.farClipPlane = 2200f;
 
                 ApplyHeroShadowOnlyMode(true);
                 PositionFirstPersonCamera();
@@ -173,22 +212,35 @@ namespace AstroCore.CameraInput
             {
                 ApplyHeroShadowOnlyMode(false);
 
+                pivotUp = fpsUp;
+                tangentFrameRotation = fpsFrameRotation;
+
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = desiredOrthoSize;
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 2000f;
+                targetCamera.farClipPlane = 2200f;
 
                 if (firstPersonHeroRoot != null)
                 {
                     FocusOn(firstPersonHeroRoot.position);
                     transform.position = desiredPivotPosition;
+                    TransportPivotFrameTo(transform.position);
                     pivotVelocity = Vector3.zero;
                 }
 
                 PositionCameraTransform();
+                UpdateSunLightRotation(tangentFrameRotation);
             }
 
             OnViewModeChanged?.Invoke(isFirstPerson);
+        }
+
+        public void SyncFirstPersonFrameToHero()
+        {
+            if (firstPersonHeroRoot == null) return;
+            Vector3 newUp = SphericalPlanetMath.GetSurfaceNormal(firstPersonHeroRoot.position);
+            fpsFrameRotation = ParallelTransport(fpsFrameRotation, fpsUp, newUp);
+            fpsUp = newUp;
         }
 
         public void AddFirstPersonYaw(float deltaDegrees)
@@ -212,12 +264,12 @@ namespace AstroCore.CameraInput
 
         public void PanByWorldDelta(Vector3 worldDelta)
         {
-            desiredPivotPosition = ClampPivot(desiredPivotPosition + new Vector3(worldDelta.x, 0f, worldDelta.z));
+            desiredPivotPosition = ProjectPivotToSphere(desiredPivotPosition + worldDelta);
         }
 
         public void FocusOn(Vector3 worldPoint)
         {
-            desiredPivotPosition = ClampPivot(new Vector3(worldPoint.x, 0f, worldPoint.z));
+            desiredPivotPosition = ProjectPivotToSphere(worldPoint);
         }
 
         public void SetDesiredZoom(float orthoSize)
@@ -240,22 +292,57 @@ namespace AstroCore.CameraInput
             panBoundsZ = boundsZ;
             firstPersonEyeHeight = fpEyeHeight;
             desiredOrthoSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
-            desiredPivotPosition = ClampPivot(desiredPivotPosition);
+            desiredPivotPosition = ProjectPivotToSphere(desiredPivotPosition);
+            ResetSphericalFrameAt(desiredPivotPosition);
             ApplyImmediate();
         }
 
         public void ApplyImmediate()
         {
             EnsureCameraReference();
-            transform.position = ClampPivot(desiredPivotPosition);
+            transform.position = ProjectPivotToSphere(desiredPivotPosition);
+            TransportPivotFrameTo(transform.position);
             if (targetCamera != null)
             {
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 2000f;
+                targetCamera.farClipPlane = 2200f;
                 PositionCameraTransform();
             }
+        }
+
+        private void ResetSphericalFrameAt(Vector3 worldPos)
+        {
+            Vector3 up = SphericalPlanetMath.GetSurfaceNormal(worldPos);
+            pivotUp = up;
+            tangentFrameRotation = Quaternion.FromToRotation(Vector3.up, up);
+            fpsUp = up;
+            fpsFrameRotation = tangentFrameRotation;
+        }
+
+        private void TransportPivotFrameTo(Vector3 worldPos)
+        {
+            Vector3 newUp = SphericalPlanetMath.GetSurfaceNormal(worldPos);
+            tangentFrameRotation = ParallelTransport(tangentFrameRotation, pivotUp, newUp);
+            pivotUp = newUp;
+        }
+
+        private static Quaternion ParallelTransport(Quaternion currentFrame, Vector3 fromUp, Vector3 toUp)
+        {
+            if ((fromUp - toUp).sqrMagnitude < 1e-10f)
+            {
+                return currentFrame;
+            }
+
+            if (Vector3.Dot(fromUp, toUp) < -0.999f)
+            {
+                Vector3 fallbackAxis = Vector3.Cross(fromUp, currentFrame * Vector3.right);
+                if (fallbackAxis.sqrMagnitude < 1e-5f) fallbackAxis = Vector3.forward;
+                return (Quaternion.AngleAxis(180f, fallbackAxis.normalized) * currentFrame).normalized;
+            }
+
+            return (Quaternion.FromToRotation(fromUp, toUp) * currentFrame).normalized;
         }
 
         private void HandleIsometricScrollZoom()
@@ -281,6 +368,22 @@ namespace AstroCore.CameraInput
             {
                 targetCamera = GetComponentInChildren<Camera>();
             }
+        }
+
+        private void EnsureSunLightReference()
+        {
+            if (directionalSunLight != null) return;
+            GameObject sunGo = GameObject.Find("Directional Key Light");
+            if (sunGo != null)
+            {
+                directionalSunLight = sunGo.GetComponent<Light>();
+            }
+        }
+
+        private void UpdateSunLightRotation(Quaternion activeSurfaceFrame)
+        {
+            if (!Application.isPlaying || directionalSunLight == null) return;
+            directionalSunLight.transform.rotation = activeSurfaceFrame * Quaternion.Euler(DefaultSunEuler);
         }
 
         private void EnsureFirstPersonHeroRoot()
@@ -330,14 +433,17 @@ namespace AstroCore.CameraInput
 
         private void PositionFirstPersonCamera()
         {
+            SyncFirstPersonFrameToHero();
+
             Vector3 basePos = firstPersonHeroRoot != null ? firstPersonHeroRoot.position : transform.position;
             float bobY = Mathf.Sin(fpBobPhase) * 0.090f * fpBobBlend;
             float bobX = Mathf.Cos(fpBobPhase * 0.5f) * 0.044f * fpBobBlend;
 
-            Quaternion lookRot = Quaternion.Euler(fpPitch, fpYaw, 0f);
-            Vector3 eyePos = basePos + Vector3.up * (firstPersonEyeHeight + bobY) + (lookRot * Vector3.right * bobX);
+            Quaternion lookRot = FirstPersonWorldYawRotation * Quaternion.Euler(fpPitch, 0f, 0f);
+            Vector3 eyePos = basePos + fpsUp * (firstPersonEyeHeight + bobY) + (lookRot * Vector3.right * bobX);
 
             targetCamera.transform.SetPositionAndRotation(eyePos, lookRot);
+            UpdateSunLightRotation(fpsFrameRotation);
         }
 
         private void ApplyHeroShadowOnlyMode(bool shadowsOnly)
@@ -356,17 +462,14 @@ namespace AstroCore.CameraInput
 
         private void PositionCameraTransform()
         {
-            Quaternion rot = Quaternion.Euler(isometricEulerAngles);
+            Quaternion rot = tangentFrameRotation * Quaternion.Euler(isometricEulerAngles);
             targetCamera.transform.rotation = rot;
             targetCamera.transform.position = transform.position - (rot * Vector3.forward * cameraDistance);
         }
 
-        private Vector3 ClampPivot(Vector3 candidate)
+        private static Vector3 ProjectPivotToSphere(Vector3 candidate)
         {
-            return new Vector3(
-                Mathf.Clamp(candidate.x, panBoundsX.x, panBoundsX.y),
-                0f,
-                Mathf.Clamp(candidate.z, panBoundsZ.x, panBoundsZ.y));
+            return SphericalPlanetMath.ProjectToSurface(candidate, 0f);
         }
     }
 }

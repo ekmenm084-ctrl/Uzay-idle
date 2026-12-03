@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using AstroCore.Planets;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AstroCore.EditorTools
 {
@@ -32,6 +34,11 @@ namespace AstroCore.EditorTools
                 ["CurvedDesk"]         = SaveOrUpdateMesh("Mesh_Hab_CurvedDesk",         CreateCurvedConsoleBody(1.05f, 1.48f, 0.78f, 98f, 22)),
                 ["CurvedHoloScreen"]   = SaveOrUpdateMesh("Mesh_Hab_CurvedHoloScreen",   CreateCurvedVerticalQuad(1.26f, 0.62f, 94f, 22)),
                 ["CrystalChunk"]       = SaveOrUpdateMesh("Mesh_Hab_CrystalChunk",       CreateFacetedCrystal(0.28f, 0.62f, 6)),
+                ["Planet_Sphere"]      = SaveOrUpdateMesh("Mesh_Planet_SphericalTerrain",CreateLowPolyPlanetSphere(40)),
+                ["Rock_SteppedMesa"]   = SaveOrUpdateMesh("Mesh_Planet_SteppedMesa",     CreateSteppedMesaMesh()),
+                ["Rock_JaggedSpire"]   = SaveOrUpdateMesh("Mesh_Planet_JaggedSpire",     CreateJaggedSpireClusterMesh()),
+                ["Rock_ImpactCrater"]  = SaveOrUpdateMesh("Mesh_Planet_ImpactCrater",    CreateSculptedImpactCraterMesh()),
+                ["Rock_AngularBoulder"]= SaveOrUpdateMesh("Mesh_Planet_AngularBoulder",  CreateAngularLowPolyBoulderMesh()),
             };
 
             AssetDatabase.SaveAssets();
@@ -459,6 +466,305 @@ namespace AstroCore.EditorTools
             return mesh;
         }
 
+        private static Mesh CreateLowPolyPlanetSphere(int res)
+        {
+            // 6 yüzlü normalize Cube-Sphere: kutuplarda sıkışma olmadan tüm kürede eşit boyutlu low-poly üçgenler üretir.
+            // Merkez (0, 0, 0) yerel koordinattadır; sahnede PlanetCenter = (0, -R, 0) konumuna yerleştirilir.
+            Vector3[] faceNormals =
+            {
+                Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back
+            };
+
+            var flatVerts = new List<Vector3>(res * res * 6 * 6);
+            var sub0Tris = new List<int>(res * res * 6 * 6);
+            var sub1Tris = new List<int>(res * res * 6 * 2);
+
+            for (int f = 0; f < 6; f++)
+            {
+                Vector3 axisN = faceNormals[f];
+                Vector3 axisA = new Vector3(axisN.y, axisN.z, axisN.x);
+                Vector3 axisB = Vector3.Cross(axisN, axisA);
+
+                var grid = new Vector3[res + 1, res + 1];
+                for (int y = 0; y <= res; y++)
+                {
+                    for (int x = 0; x <= res; x++)
+                    {
+                        float u = (float)x / res * 2f - 1f;
+                        float v = (float)y / res * 2f - 1f;
+
+                        // Sınır dikişlerini bozmadan iç düğümlere doğal low-poly düzensizliği ekle
+                        if (x > 0 && x < res && y > 0 && y < res)
+                        {
+                            float step = 2f / res;
+                            float h1 = Mathf.Sin(f * 13.7f + x * 7.31f + y * 19.17f);
+                            float h2 = Mathf.Cos(f * 29.3f + x * 17.91f + y * 5.73f);
+                            u += h1 * step * 0.24f;
+                            v += h2 * step * 0.24f;
+                        }
+
+                        // Küresel açı eşitliği (Spherified Cube warp)
+                        float wx = Mathf.Tan(u * Mathf.PI * 0.25f);
+                        float wy = Mathf.Tan(v * Mathf.PI * 0.25f);
+                        Vector3 dir = (axisN + axisA * wx + axisB * wy).normalized;
+                        float r = SphericalPlanetMath.GetTerrainRadiusAtNormal(dir);
+                        grid[x, y] = dir * r;
+                    }
+                }
+
+                for (int y = 0; y < res; y++)
+                {
+                    for (int x = 0; x < res; x++)
+                    {
+                        Vector3 v00 = grid[x, y];
+                        Vector3 v10 = grid[x + 1, y];
+                        Vector3 v01 = grid[x, y + 1];
+                        Vector3 v11 = grid[x + 1, y + 1];
+
+                        Vector3 center = (v00 + v10 + v01 + v11) * 0.25f;
+                        Vector3 nDir = center.normalized;
+
+                        // Ekran görüntüsündeki iki tonlu doğal kum lekeleri (MarsSand + koyu MarsPlateau lekeleri)
+                        float patchNoise =
+                            Mathf.Sin(nDir.x * 11.4f + nDir.z * 9.2f) *
+                            Mathf.Cos(nDir.y * 10.6f - nDir.x * 7.8f) +
+                            0.45f * Mathf.Sin(nDir.z * 23.0f + nDir.y * 19.0f);
+                        bool darkerSandPatch = patchNoise > 0.56f;
+                        List<int> targetSub = darkerSandPatch ? sub1Tris : sub0Tris;
+
+                        if (((x + y) & 1) == 0)
+                        {
+                            AddFlatOutwardTri(flatVerts, targetSub, v00, v10, v11, nDir);
+                            AddFlatOutwardTri(flatVerts, targetSub, v00, v11, v01, nDir);
+                        }
+                        else
+                        {
+                            AddFlatOutwardTri(flatVerts, targetSub, v00, v10, v01, nDir);
+                            AddFlatOutwardTri(flatVerts, targetSub, v10, v11, v01, nDir);
+                        }
+                    }
+                }
+            }
+
+            var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(flatVerts);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(sub0Tris, 0);
+            mesh.SetTriangles(sub1Tris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateSteppedMesaMesh()
+        {
+            // Ekran görüntüsündeki 3 katmanlı teraslı kanyon / masa kayalığı (keskin flat-shaded yüzeyler)
+            var flatVerts = new List<Vector3>(512);
+            var rockTris = new List<int>(512);
+            var shadowTris = new List<int>(256);
+
+            AppendLowPolyTerraceBlock(flatVerts, shadowTris, new Vector3(0f, -0.35f, 0f), 2.55f, 2.05f, 1.35f, 0.86f, 9, 0.3f);
+            AppendLowPolyTerraceBlock(flatVerts, rockTris,   new Vector3(-0.22f, 0.85f, 0.14f), 1.85f, 1.50f, 1.25f, 0.82f, 8, 1.7f);
+            AppendLowPolyTerraceBlock(flatVerts, rockTris,   new Vector3(-0.38f, 1.92f, 0.22f), 1.18f, 0.98f, 0.95f, 0.78f, 7, 3.1f);
+            AppendLowPolyTerraceBlock(flatVerts, shadowTris, new Vector3(1.15f, -0.25f, -0.38f), 1.35f, 1.15f, 1.45f, 0.76f, 7, 4.4f);
+
+            var mesh = new Mesh();
+            mesh.SetVertices(flatVerts);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(rockTris, 0);
+            mesh.SetTriangles(shadowTris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateJaggedSpireClusterMesh()
+        {
+            // Ekran görüntüsündeki sivri piramidal low-poly kaya zirveleri (2-3 sivri uçlu dağ kümesi)
+            var flatVerts = new List<Vector3>(512);
+            var rockTris = new List<int>(512);
+            var shadowTris = new List<int>(256);
+
+            AppendLowPolySpirePeak(flatVerts, rockTris,   new Vector3(0f, -0.35f, 0f),      1.65f, 3.25f, 7, 0.5f, new Vector3(0.12f, 0f, -0.08f));
+            AppendLowPolySpirePeak(flatVerts, shadowTris, new Vector3(-0.92f, -0.35f, 0.36f), 1.18f, 2.25f, 6, 2.1f, new Vector3(-0.18f, 0f, 0.14f));
+            AppendLowPolySpirePeak(flatVerts, rockTris,   new Vector3(0.86f, -0.35f, -0.28f), 1.08f, 1.95f, 6, 3.8f, new Vector3(0.16f, 0f, -0.12f));
+            AppendLowPolyTerraceBlock(flatVerts, shadowTris, new Vector3(0.15f, -0.35f, 0.75f), 1.05f, 0.85f, 0.85f, 0.72f, 6, 5.2f);
+
+            var mesh = new Mesh();
+            mesh.SetVertices(flatVerts);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(rockTris, 0);
+            mesh.SetTriangles(shadowTris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateSculptedImpactCraterMesh()
+        {
+            // Ekran görüntüsündeki yükseltilmiş kırıklı kaya kenarlı ve çukur tabanlı krater modeli
+            const int sides = 14;
+            var flatVerts = new List<Vector3>(sides * 18);
+            var rimTris = new List<int>(sides * 12);
+            var pitTris = new List<int>(sides * 6);
+
+            var outerBot = new Vector3[sides];
+            var crest = new Vector3[sides];
+            var innerBot = new Vector3[sides];
+
+            for (int i = 0; i < sides; i++)
+            {
+                float a = ((float)i / sides) * Mathf.PI * 2f;
+                float mod = 1f + 0.11f * Mathf.Sin(i * 2.7f + 0.8f) + 0.06f * Mathf.Cos(i * 4.3f);
+                float hMod = 1f + 0.24f * Mathf.Sin(i * 3.1f + 1.4f);
+
+                float cos = Mathf.Cos(a);
+                float sin = Mathf.Sin(a);
+
+                outerBot[i] = new Vector3(cos * 1.95f * mod, -0.28f, sin * 1.95f * mod);
+                crest[i]    = new Vector3(cos * 1.38f * mod,  0.38f * hMod, sin * 1.38f * mod);
+                innerBot[i] = new Vector3(cos * 0.96f * mod,  0.03f, sin * 0.96f * mod);
+            }
+
+            Vector3 centerPit = new Vector3(0f, 0.02f, 0f);
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                Vector3 radialOut = new Vector3(crest[i].x, 0.65f, crest[i].z).normalized;
+                Vector3 radialIn = new Vector3(-crest[i].x, 0.85f, -crest[i].z).normalized;
+
+                // Dış eğimli krater yamacı
+                AddFlatOutwardTri(flatVerts, rimTris, outerBot[i], outerBot[next], crest[next], radialOut);
+                AddFlatOutwardTri(flatVerts, rimTris, outerBot[i], crest[next], crest[i], radialOut);
+
+                // İç dik krater duvarı
+                AddFlatOutwardTri(flatVerts, rimTris, crest[i], crest[next], innerBot[next], radialIn);
+                AddFlatOutwardTri(flatVerts, rimTris, crest[i], innerBot[next], innerBot[i], radialIn);
+
+                // Krater tabanı (koyu çukur)
+                AddFlatOutwardTri(flatVerts, pitTris, innerBot[i], innerBot[next], centerPit, Vector3.up);
+            }
+
+            var mesh = new Mesh();
+            mesh.SetVertices(flatVerts);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(rimTris, 0);
+            mesh.SetTriangles(pitTris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh CreateAngularLowPolyBoulderMesh()
+        {
+            var flatVerts = new List<Vector3>(128);
+            var tris = new List<int>(128);
+            AppendLowPolyTerraceBlock(flatVerts, tris, new Vector3(0f, -0.18f, 0f), 0.56f, 0.48f, 0.62f, 0.68f, 7, 1.3f);
+
+            var mesh = new Mesh();
+            mesh.SetVertices(flatVerts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void AppendLowPolyTerraceBlock(
+            List<Vector3> verts,
+            List<int> tris,
+            Vector3 baseCenter,
+            float rx,
+            float rz,
+            float height,
+            float topTaper,
+            int sides,
+            float seed)
+        {
+            var bot = new Vector3[sides];
+            var mid = new Vector3[sides];
+            var top = new Vector3[sides];
+
+            for (int i = 0; i < sides; i++)
+            {
+                float a = ((float)i / sides) * Mathf.PI * 2f;
+                float mod = 1f + 0.15f * Mathf.Sin(i * 2.3f + seed) + 0.08f * Mathf.Cos(i * 3.7f - seed);
+                float cos = Mathf.Cos(a);
+                float sin = Mathf.Sin(a);
+
+                bot[i] = baseCenter + new Vector3(cos * rx * mod, 0f, sin * rz * mod);
+                mid[i] = baseCenter + new Vector3(cos * rx * mod * Mathf.Lerp(1f, topTaper, 0.52f), height * 0.58f, sin * rz * mod * Mathf.Lerp(1f, topTaper, 0.52f));
+                top[i] = baseCenter + new Vector3(cos * rx * mod * topTaper, height * (0.94f + 0.06f * Mathf.Sin(i + seed)), sin * rz * mod * topTaper);
+            }
+
+            Vector3 topCenter = baseCenter + new Vector3(0f, height, 0f);
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                Vector3 outDir = new Vector3((bot[i].x + bot[next].x) * 0.5f - baseCenter.x, 0.25f, (bot[i].z + bot[next].z) * 0.5f - baseCenter.z).normalized;
+
+                AddFlatOutwardTri(verts, tris, bot[i], bot[next], mid[next], outDir);
+                AddFlatOutwardTri(verts, tris, bot[i], mid[next], mid[i], outDir);
+
+                AddFlatOutwardTri(verts, tris, mid[i], mid[next], top[next], outDir);
+                AddFlatOutwardTri(verts, tris, mid[i], top[next], top[i], outDir);
+
+                AddFlatOutwardTri(verts, tris, top[i], top[next], topCenter, Vector3.up);
+            }
+        }
+
+        private static void AppendLowPolySpirePeak(
+            List<Vector3> verts,
+            List<int> tris,
+            Vector3 baseCenter,
+            float radius,
+            float height,
+            int sides,
+            float seed,
+            Vector3 tipLean)
+        {
+            var bot = new Vector3[sides];
+            var mid = new Vector3[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = ((float)i / sides) * Mathf.PI * 2f;
+                float mod = 1f + 0.18f * Mathf.Sin(i * 2.9f + seed);
+                float cos = Mathf.Cos(a);
+                float sin = Mathf.Sin(a);
+
+                bot[i] = baseCenter + new Vector3(cos * radius * mod, 0f, sin * radius * mod);
+                mid[i] = baseCenter + tipLean * 0.45f + new Vector3(cos * radius * mod * 0.56f, height * 0.52f, sin * radius * mod * 0.56f);
+            }
+
+            Vector3 tip = baseCenter + tipLean + new Vector3(0f, height, 0f);
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                Vector3 outDir = new Vector3((bot[i].x + bot[next].x) * 0.5f - baseCenter.x, 0.35f, (bot[i].z + bot[next].z) * 0.5f - baseCenter.z).normalized;
+
+                AddFlatOutwardTri(verts, tris, bot[i], bot[next], mid[next], outDir);
+                AddFlatOutwardTri(verts, tris, bot[i], mid[next], mid[i], outDir);
+                AddFlatOutwardTri(verts, tris, mid[i], mid[next], tip, outDir + Vector3.up * 0.35f);
+            }
+        }
+
+        private static void AddFlatOutwardTri(List<Vector3> verts, List<int> tris, Vector3 a, Vector3 b, Vector3 c, Vector3 outwardHint)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(n, outwardHint) < 0f)
+            {
+                Vector3 tmp = b;
+                b = c;
+                c = tmp;
+            }
+            int idx = verts.Count;
+            verts.Add(a);
+            verts.Add(b);
+            verts.Add(c);
+            tris.Add(idx);
+            tris.Add(idx + 1);
+            tris.Add(idx + 2);
+        }
+
         private static Mesh SaveOrUpdateMesh(string assetName, Mesh generated)
         {
             string path = $"{MeshFolder}/{assetName}.asset";
@@ -471,10 +777,15 @@ namespace AstroCore.EditorTools
             }
 
             existing.Clear();
+            existing.indexFormat = generated.indexFormat;
             existing.vertices = generated.vertices;
             existing.normals = generated.normals;
             existing.uv = generated.uv;
-            existing.triangles = generated.triangles;
+            existing.subMeshCount = generated.subMeshCount;
+            for (int s = 0; s < generated.subMeshCount; s++)
+            {
+                existing.SetTriangles(generated.GetTriangles(s), s);
+            }
             existing.RecalculateBounds();
             EditorUtility.SetDirty(existing);
             Object.DestroyImmediate(generated);

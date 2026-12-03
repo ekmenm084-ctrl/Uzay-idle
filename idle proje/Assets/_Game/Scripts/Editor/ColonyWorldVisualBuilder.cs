@@ -3,6 +3,7 @@ using AstroCore.Buildings;
 using AstroCore.Characters;
 using AstroCore.Data;
 using AstroCore.Drones;
+using AstroCore.Planets;
 using AstroCore.UI;
 using TMPro;
 using UnityEditor;
@@ -29,6 +30,9 @@ namespace AstroCore.EditorTools
 
         // Ana Üs Dünya Konumu ve Boyutları
         public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.40f * StructureScale);
+
+        // Küre üzerindeki tüm dağlar, kanyonlar, kraterler ve madenlerin çakışmaması için 3D (x, y, z, yarıçap) kayıt listesi
+        private static readonly List<Vector4> OccupiedSphereFeatures = new List<Vector4>(220);
 
         public static Dictionary<string, Material> EnsureColonyMaterials()
         {
@@ -144,74 +148,129 @@ namespace AstroCore.EditorTools
                 Object.DestroyImmediate(envRoot.transform.GetChild(i).gameObject);
             }
 
-            // 1. Geniş Mars Platosu — Harita 20 Kat Büyütülmüş (Karakterin gezeceği dev alan + kraterler + ufuk kanyon kayalıkları)
-            Prim("Planet_LowerCrater", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -1.75f * MapScale, 0f), Vector3.zero, new Vector3(52f * MapScale, 1.1f * MapScale, 52f * MapScale), m["CanyonShadow"]);
-            GameObject mainPlateau = Prim("Planet_MainPlateau", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -0.52f * MapScale, 0f), Vector3.zero, new Vector3(33.5f * MapScale, 0.52f * MapScale, 33.5f * MapScale), m["MarsPlateau"], keepCollider: true);
-            Prim("Planet_CourtyardTone", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, 0.004f, 0.6f * MapScale), Vector3.zero, new Vector3(24.5f * MapScale, 0.01f, 24.5f * MapScale), m["MarsSand"]);
+            // 1. TAM KÜRE 3D MARS GEZEGENİ (Merkez: (0, -210, 0), Kuzey Kutbu: (0, 0, 0))
+            // Referans görseldeki sıcak iki tonlu low-poly terakota yüzey tüm 360° küre boyunca kesintisiz devam eder!
+            var globeGo = new GameObject("Planet_SphericalGlobe");
+            globeGo.transform.SetParent(envRoot.transform, false);
+            globeGo.transform.position = SphericalPlanetMath.PlanetCenter;
+            globeGo.transform.rotation = Quaternion.identity;
+            globeGo.transform.localScale = Vector3.one;
 
-            // 2. Ufuk Çizgisinde Katmanlı Mars Kanyon Kayalıkları (20x harita ufkunda, 5x-7x kaya boyutunda)
-            var cliffsRoot = new GameObject("HorizonMesaCliffs");
-            cliffsRoot.transform.SetParent(envRoot.transform, false);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-11.5f * MapScale, 0f,  9.2f * MapScale),  22f, 1.55f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 12.2f * MapScale, 0f,  8.8f * MapScale), -26f, 1.60f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-13.2f * MapScale, 0f, -1.8f * MapScale),  58f, 1.35f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 13.0f * MapScale, 0f, -2.4f * MapScale), -48f, 1.40f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( -3.5f * MapScale, 0f, -12.6f * MapScale), 12f, 1.45f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(  5.2f * MapScale, 0f,  12.4f * MapScale),-16f, 1.50f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
+            var globeMf = globeGo.AddComponent<MeshFilter>();
+            globeMf.sharedMesh = meshes["Planet_Sphere"];
+            var globeMr = globeGo.AddComponent<MeshRenderer>();
+            globeMr.sharedMaterials = new[] { m["MarsSand"], m["MarsPlateau"] };
+            var globeMc = globeGo.AddComponent<MeshCollider>();
+            globeMc.sharedMesh = meshes["Planet_Sphere"];
 
-            // 3. Üs Çevresi ve Geniş Mars Platosu Boyunca Kraterler, Çakıl Taşları ve Parlayan Kristal Kümeleri
-            var propsRoot = new GameObject("CourtyardDetails");
+            OccupiedSphereFeatures.Clear();
+            // Kuzey Kutbu Ana Üssü, Ön Avlu, Roket Rampası ve 2 Başlangıç Madeni için açıklık rezervasyonu
+            OccupiedSphereFeatures.Add(new Vector4(BaseWorldOrigin.x, BaseWorldOrigin.y, BaseWorldOrigin.z, 38f));
+            OccupiedSphereFeatures.Add(new Vector4(0f, 0f, -15f, 22f));
+            Vector3 reservedPad = SphericalPlanetMath.ProjectToSurface(new Vector3(-42f, 0f, 18f));
+            Vector3 reservedMine1 = SphericalPlanetMath.ProjectToSurface(new Vector3(-38f, 0f, -27f));
+            Vector3 reservedMine2 = SphericalPlanetMath.ProjectToSurface(new Vector3( 37f, 0f, -28f));
+            OccupiedSphereFeatures.Add(new Vector4(reservedPad.x, reservedPad.y, reservedPad.z, 21f));
+            OccupiedSphereFeatures.Add(new Vector4(reservedMine1.x, reservedMine1.y, reservedMine1.z, 21f));
+            OccupiedSphereFeatures.Add(new Vector4(reservedMine2.x, reservedMine2.y, reservedMine2.z, 21f));
+
+            // 2. KÜRE YÜZEYİ KAYALIK KANYONLAR, SİVRİ DAĞLAR VE ÇARPMA KRATERLERİ (Referans Görsel Birebir Stili!)
+            var landmarksRoot = new GameObject("SphericalPlanetLandmarks");
+            landmarksRoot.transform.SetParent(envRoot.transform, false);
+
+            Material[] mesaAndSpireMats = { m["CanyonRock"], m["CanyonShadow"] };
+            Material[] craterMats = { m["CanyonRock"], m["CraterDeep"] };
+
+            // 2a. Kuzey Kutbu Üs Çevresi Kadraj Kayalıkları ve Kraterleri (Başlangıç ekranında görselle 1:1 kompozisyon!)
+            PlaceSphericalLandmark("CuratedMesa_NW",    meshes["Rock_SteppedMesa"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3(-66f, 0f,  56f)),  26f, 7.2f, mesaAndSpireMats, obstacleRadiusFactor: 2.05f, reserveFactor: 2.35f);
+            PlaceSphericalLandmark("CuratedMesa_NE",    meshes["Rock_SteppedMesa"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3( 62f, 0f,  68f)), -32f, 7.5f, mesaAndSpireMats, obstacleRadiusFactor: 2.05f, reserveFactor: 2.35f);
+            PlaceSphericalLandmark("CuratedSpire_NNW",  meshes["Rock_JaggedSpire"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3(-24f, 0f,  58f)),  18f, 5.8f, mesaAndSpireMats, obstacleRadiusFactor: 1.55f, reserveFactor: 1.95f);
+            PlaceSphericalLandmark("CuratedSpire_E",    meshes["Rock_JaggedSpire"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3( 52f, 0f,  16f)), -42f, 5.4f, mesaAndSpireMats, obstacleRadiusFactor: 1.55f, reserveFactor: 1.95f);
+            PlaceSphericalLandmark("CuratedMesa_SE",    meshes["Rock_SteppedMesa"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3( 60f, 0f, -34f)), -18f, 6.6f, mesaAndSpireMats, obstacleRadiusFactor: 2.05f, reserveFactor: 2.35f);
+            PlaceSphericalLandmark("CuratedSpire_S",    meshes["Rock_JaggedSpire"],  landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3( -8f, 0f, -58f)),  12f, 5.5f, mesaAndSpireMats, obstacleRadiusFactor: 1.55f, reserveFactor: 1.95f);
+            PlaceSphericalLandmark("CuratedCrater_W",   meshes["Rock_ImpactCrater"], landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3(-62f, 0f,   2f)),  15f, 5.2f, craterMats,       obstacleRadiusFactor: 0f,    reserveFactor: 2.15f);
+            PlaceSphericalLandmark("CuratedCrater_ENE", meshes["Rock_ImpactCrater"], landmarksRoot.transform, SphericalPlanetMath.GetSurfaceNormal(new Vector3( 82f, 0f,  -6f)), -25f, 5.0f, craterMats,       obstacleRadiusFactor: 0f,    reserveFactor: 2.15f);
+
+            // 2b. TÜM 360° KÜRE YÜZEYİ BOYUNCA RASTGELE KANYON KAYALARI, SİVRİ DAĞLAR VE KRATERLER (Kuzey -> Ekvator -> Güney Kutbu!)
+            var envRng = new System.Random(System.Environment.TickCount ^ 0x5A3C91);
+
+            for (int i = 0; i < 38; i++)
+            {
+                float scale = Mathf.Lerp(5.4f, 8.6f, (float)envRng.NextDouble());
+                float reserveRadius = scale * 2.40f + 10f;
+                if (TrySampleClearSphereDirection(envRng, reserveRadius, out Vector3 dir))
+                {
+                    PlaceSphericalLandmark($"SphereMesa_{i:00}", meshes["Rock_SteppedMesa"], landmarksRoot.transform, dir, (float)(envRng.NextDouble() * 360.0), scale, mesaAndSpireMats, obstacleRadiusFactor: 2.05f, reserveFactor: 2.40f);
+                }
+            }
+
+            for (int i = 0; i < 44; i++)
+            {
+                float scale = Mathf.Lerp(4.8f, 7.8f, (float)envRng.NextDouble());
+                float reserveRadius = scale * 1.95f + 9f;
+                if (TrySampleClearSphereDirection(envRng, reserveRadius, out Vector3 dir))
+                {
+                    PlaceSphericalLandmark($"SphereSpire_{i:00}", meshes["Rock_JaggedSpire"], landmarksRoot.transform, dir, (float)(envRng.NextDouble() * 360.0), scale, mesaAndSpireMats, obstacleRadiusFactor: 1.55f, reserveFactor: 1.95f);
+                }
+            }
+
+            for (int i = 0; i < 40; i++)
+            {
+                float scale = Mathf.Lerp(4.4f, 7.5f, (float)envRng.NextDouble());
+                float reserveRadius = scale * 2.15f + 6f;
+                if (TrySampleClearSphereDirection(envRng, reserveRadius, out Vector3 dir))
+                {
+                    PlaceSphericalLandmark($"SphereCrater_{i:00}", meshes["Rock_ImpactCrater"], landmarksRoot.transform, dir, (float)(envRng.NextDouble() * 360.0), scale, craterMats, obstacleRadiusFactor: 0f, reserveFactor: 2.15f);
+                }
+            }
+
+            // 3. TÜM KÜRE YÜZEYİNDE ÇÖL ÇAKIL KÜMELERİ, KÖŞELİ TAŞLAR VE PARLAYAN KRİSTAL ÖBEKLERİ
+            var propsRoot = new GameObject("SphericalDesertDetails");
             propsRoot.transform.SetParent(envRoot.transform, false);
 
-            BuildFlatCrater(propsRoot.transform, new Vector3( 3.9f * StructureScale, -0.14f, -3.4f * StructureScale), 1.05f, m["CanyonRock"], m["CraterDeep"]);
-            BuildFlatCrater(propsRoot.transform, new Vector3(-4.8f * StructureScale, -0.14f, -3.8f * StructureScale), 0.88f, m["CanyonRock"], m["CraterDeep"]);
+            // Üs avlusu yakınındaki parlayan kristal öbekleri ve çakıl taşları
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-2.65f * StructureScale, 0f, -1.55f * StructureScale)), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 4.15f * StructureScale, 0f, -0.55f * StructureScale)), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
+            BuildSphericalCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-4.55f * StructureScale, 0f,  1.20f * StructureScale)), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
 
-            // Üs duvarı dibindeki parlayan sarı-altın ve yakut-mor kristal öbekleri
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-2.65f * StructureScale, 0.02f, -1.55f * StructureScale), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3( 4.15f * StructureScale, 0.02f, -0.55f * StructureScale), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
-            BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-4.55f * StructureScale, 0.02f,  1.20f * StructureScale), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_A", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-16f, 0f, -10f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_B", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3( 18f, 0f, -26f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
+            BuildSphericalGravelCluster(propsRoot.transform, "CourtyardGravel_C", meshes["Rock_AngularBoulder"], SphericalPlanetMath.GetSurfaceNormal(new Vector3(-28f, 0f,  28f)), envRng, m["CanyonRock"], m["CanyonShadow"]);
 
-            // Geniş 20x haritada keşif hissini artıran rastgele kraterler, kayalar ve kristal öbekleri
-            var envRng = new System.Random(20261203);
             Material[] patchPrimaries = { m["GlowCyan"], m["GlowGold"], m["GlowViolet"], m["GlowEmerald"] };
             Material[] patchAccents = { m["GlowOrange"], m["GlowMagenta"], m["GlowCyan"] };
-            for (int c = 0; c < 14; c++)
+
+            for (int k = 0; k < 96; k++)
             {
-                float ang = (float)(envRng.NextDouble() * Mathf.PI * 2.0);
-                float dist = Mathf.Lerp(56f, 268f, (float)envRng.NextDouble());
-                Vector3 cPos = new Vector3(Mathf.Cos(ang) * dist, -0.14f, Mathf.Sin(ang) * dist);
-                BuildFlatCrater(propsRoot.transform, cPos, Mathf.Lerp(0.85f, 1.85f, (float)envRng.NextDouble()), m["CanyonRock"], m["CraterDeep"]);
-            }
-            for (int k = 0; k < 18; k++)
-            {
-                float ang = (float)(envRng.NextDouble() * Mathf.PI * 2.0);
-                float dist = Mathf.Lerp(50f, 260f, (float)envRng.NextDouble());
-                Vector3 pPos = new Vector3(Mathf.Cos(ang) * dist, 0.02f, Mathf.Sin(ang) * dist);
-                if (k % 2 == 0)
+                Vector3 dir = SampleRandomUnitSphere(envRng);
+                Vector3 surfPos = SphericalPlanetMath.GetSurfacePointFromNormal(dir, 0f);
+                // Yalnızca Ana Koloni Üssü iç zemininden uzak tut
+                if (Vector3.Distance(surfPos, BaseWorldOrigin) < 34f) continue;
+
+                if (k % 4 == 0)
                 {
-                    BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], pPos, Mathf.Lerp(0.75f, 1.25f, (float)envRng.NextDouble()) * StructureScale, patchPrimaries[k % patchPrimaries.Length], patchAccents[k % patchAccents.Length]);
+                    BuildSphericalCrystalPatch(
+                        propsRoot.transform,
+                        meshes["CrystalChunk"],
+                        dir,
+                        Mathf.Lerp(0.75f, 1.30f, (float)envRng.NextDouble()) * StructureScale,
+                        patchPrimaries[k % patchPrimaries.Length],
+                        patchAccents[k % patchAccents.Length]);
                 }
                 else
                 {
-                    Vector3 rockScale = new Vector3(Mathf.Lerp(0.8f, 1.9f, (float)envRng.NextDouble()), Mathf.Lerp(0.45f, 1.1f, (float)envRng.NextDouble()), Mathf.Lerp(0.7f, 1.7f, (float)envRng.NextDouble())) * StructureScale;
-                    MeshPart($"WildRock_{k}", meshes["BevelBox_Soft"], propsRoot.transform, pPos + Vector3.up * (rockScale.y * 0.35f), new Vector3(0f, (float)(envRng.NextDouble() * 360.0), 0f), rockScale, (k % 3 == 0) ? m["CanyonShadow"] : m["CanyonRock"]);
+                    BuildSphericalGravelCluster(
+                        propsRoot.transform,
+                        $"SphereGravel_{k:00}",
+                        meshes["Rock_AngularBoulder"],
+                        dir,
+                        envRng,
+                        m["CanyonRock"],
+                        m["CanyonShadow"]);
                 }
             }
 
-            // Yerde doğal Mars taşları (5x boyut)
-            Vector3[] pebbles =
-            {
-                new Vector3(-5.2f, 0.08f, -1.2f) * StructureScale,
-                new Vector3( 2.4f, 0.06f, -3.9f) * StructureScale,
-                new Vector3( 5.4f, 0.07f, -2.1f) * StructureScale,
-                new Vector3(-1.4f, 0.05f, -4.2f) * StructureScale
-            };
-            for (int i = 0; i < pebbles.Length; i++)
-            {
-                MeshPart($"Pebble_{i}", meshes["BevelBox_Soft"], propsRoot.transform, pebbles[i], new Vector3(0f, i * 37f, 0f), new Vector3(0.42f, 0.18f, 0.34f) * StructureScale, m["CanyonRock"]);
-            }
-
-            EditorUtility.SetDirty(mainPlateau);
+            EditorUtility.SetDirty(globeGo);
         }
 
         public static void UpgradeColonyBuildingsInScene(Scene scene, Dictionary<string, Material> m)
@@ -252,31 +311,32 @@ namespace AstroCore.EditorTools
             ResourceDefinitionSO sulfurRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Sulfur.asset");
             ResourceDefinitionSO[] orePool = { copperRes, ironRes, sulfurRes };
 
-            var allActiveMines = new List<MiningStation>(12);
-            var placedPositions = new List<Vector2>(14)
-            {
-                new Vector2(0f, 7f),          // Ana Üs merkezi
-                new Vector2(-42f, 18f)        // Kargo Roketi Rampası
-            };
+            var allActiveMines = new List<MiningStation>(24);
 
             foreach (MiningStation mine in coreMines)
             {
                 bool second = mine.name.Contains("02") || mine.transform.position.x > 0f;
-                Vector3 pos = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
-                mine.transform.position = pos;
+                Vector3 rawSpot = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
+                Vector3 surfNormal = SphericalPlanetMath.GetSurfaceNormal(rawSpot);
+                mine.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(surfNormal, -0.18f);
+                mine.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(surfNormal, second ? -24f : 24f);
                 mine.transform.localScale = Vector3.one * StructureScale;
-                placedPositions.Add(new Vector2(pos.x, pos.z));
                 RebuildMiningStationVisuals(mine, m, meshes, second ? 1 : 0);
                 allActiveMines.Add(mine);
             }
 
-            // Haritanın çeşitli yerlerine rastgele dağılmış 10 yeni gerçekçi maden kuyusu (yarıçap 58m .. 252m)
-            var mineRng = new System.Random(System.Environment.TickCount);
-            const int extraMineCount = 10;
+            // Küre yüzeyinin her yarımküresine (Kuzey, Ekvator, Güney Kutbu) rastgele dağılmış 22 gerçekçi maden kuyusu (Toplam 24 Maden!)
+            var mineRng = new System.Random(System.Environment.TickCount ^ 0x2F71D3);
+            const int extraMineCount = 22;
             for (int idx = 0; idx < extraMineCount; idx++)
             {
-                Vector3 spawnPos = FindRandomMineSpot(mineRng, placedPositions, minRadius: 58f, maxRadius: 252f, minSpacing: 46f);
-                placedPositions.Add(new Vector2(spawnPos.x, spawnPos.z));
+                if (!TrySampleClearSphereDirection(mineRng, featureRadius: 25f, out Vector3 mineDir))
+                {
+                    continue;
+                }
+
+                Vector3 spawnPos = SphericalPlanetMath.GetSurfacePointFromNormal(mineDir, -0.18f);
+                OccupiedSphereFeatures.Add(new Vector4(spawnPos.x, spawnPos.y, spawnPos.z, 28f));
 
                 int variant = idx % 3; // 0: Bakır, 1: Demir, 2: Sülfür
                 ResourceDefinitionSO res = orePool[variant] != null ? orePool[variant] : copperRes;
@@ -285,7 +345,7 @@ namespace AstroCore.EditorTools
                 var mineGo = new GameObject($"MiningStation_{idx + 3:00}_{suffix}");
                 if (colonyRoot != null) mineGo.transform.SetParent(colonyRoot, false);
                 mineGo.transform.position = spawnPos;
-                mineGo.transform.rotation = Quaternion.Euler(0f, (float)(mineRng.NextDouble() * 360.0), 0f);
+                mineGo.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(mineDir, (float)(mineRng.NextDouble() * 360.0));
                 mineGo.transform.localScale = Vector3.one * StructureScale;
 
                 var newMine = mineGo.AddComponent<MiningStation>();
@@ -320,7 +380,10 @@ namespace AstroCore.EditorTools
 
             if (launchpad != null)
             {
-                launchpad.transform.position = new Vector3(-8.4f, 0f, 3.6f) * StructureScale;
+                Vector3 rawPad = new Vector3(-8.4f, 0f, 3.6f) * StructureScale;
+                Vector3 padNormal = SphericalPlanetMath.GetSurfaceNormal(rawPad);
+                launchpad.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(padNormal, -0.16f);
+                launchpad.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(padNormal, 0f);
                 launchpad.transform.localScale = Vector3.one * StructureScale;
                 RebuildLaunchpadVisuals(launchpad, m, meshes);
             }
@@ -870,31 +933,145 @@ namespace AstroCore.EditorTools
             }
         }
 
-        private static Vector3 FindRandomMineSpot(System.Random rng, List<Vector2> occupied, float minRadius, float maxRadius, float minSpacing)
+        private static Vector3 SampleRandomUnitSphere(System.Random rng)
         {
-            for (int attempt = 0; attempt < 60; attempt++)
+            float u = (float)rng.NextDouble() * 2f - 1f; // cos(theta) in [-1, 1] -> tam küre üzerinde düzgün (uniform) dağılım!
+            float phi = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float s = Mathf.Sqrt(Mathf.Max(0f, 1f - u * u));
+            return new Vector3(s * Mathf.Cos(phi), u, s * Mathf.Sin(phi));
+        }
+
+        private static bool TrySampleClearSphereDirection(System.Random rng, float featureRadius, out Vector3 clearDir)
+        {
+            for (int attempt = 0; attempt < 90; attempt++)
             {
-                float angle = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                float radius = Mathf.Lerp(minRadius, maxRadius, (float)rng.NextDouble());
-                float x = Mathf.Cos(angle) * radius;
-                float z = Mathf.Sin(angle) * radius;
+                Vector3 dir = SampleRandomUnitSphere(rng);
+                Vector3 candidatePos = SphericalPlanetMath.GetSurfacePointFromNormal(dir, 0f);
 
-                // Ana üs merkez bölgesinden uzak tut
-                if (Mathf.Abs(x) < 42f && z > -38f && z < 44f) continue;
-
-                bool tooClose = false;
-                for (int i = 0; i < occupied.Count; i++)
+                bool overlaps = false;
+                for (int i = 0; i < OccupiedSphereFeatures.Count; i++)
                 {
-                    if (Vector2.Distance(new Vector2(x, z), occupied[i]) < minSpacing)
+                    Vector4 occ = OccupiedSphereFeatures[i];
+                    float dx = candidatePos.x - occ.x;
+                    float dy = candidatePos.y - occ.y;
+                    float dz = candidatePos.z - occ.z;
+                    float minD = featureRadius + occ.w;
+                    if (dx * dx + dy * dy + dz * dz < minD * minD)
                     {
-                        tooClose = true;
+                        overlaps = true;
                         break;
                     }
                 }
-                if (!tooClose) return new Vector3(x, 0f, z);
+
+                if (!overlaps)
+                {
+                    clearDir = dir;
+                    return true;
+                }
             }
-            float fallbackAng = occupied.Count * 1.1f;
-            return new Vector3(Mathf.Cos(fallbackAng) * minRadius, 0f, Mathf.Sin(fallbackAng) * minRadius);
+
+            clearDir = Vector3.down;
+            return false;
+        }
+
+        private static GameObject PlaceSphericalLandmark(
+            string name,
+            Mesh mesh,
+            Transform parent,
+            Vector3 unitNormal,
+            float yawDegrees,
+            float uniformScale,
+            Material[] submeshMaterials,
+            float obstacleRadiusFactor,
+            float reserveFactor)
+        {
+            Vector3 n = unitNormal.normalized;
+            // Küre eğriliği nedeniyle geniş tabanların havada kalmaması için hafifçe (-0.28m) yüzeye göm
+            Vector3 worldPos = SphericalPlanetMath.GetSurfacePointFromNormal(n, -0.28f);
+
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(n, yawDegrees);
+            go.transform.localScale = Vector3.one * uniformScale;
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = submeshMaterials;
+
+            if (obstacleRadiusFactor > 0.01f)
+            {
+                var obs = go.AddComponent<SphericalSurfaceObstacle>();
+                obs.Configure(uniformScale * obstacleRadiusFactor);
+                EditorUtility.SetDirty(obs);
+            }
+
+            OccupiedSphereFeatures.Add(new Vector4(worldPos.x, worldPos.y, worldPos.z, uniformScale * reserveFactor));
+            return go;
+        }
+
+        private static void BuildSphericalCrystalPatch(
+            Transform parent,
+            Mesh crystalMesh,
+            Vector3 unitNormal,
+            float scale,
+            Material primaryGlow,
+            Material secondaryGlow)
+        {
+            Vector3 n = unitNormal.normalized;
+            var p = new GameObject("SurfaceCrystalPatch");
+            p.transform.SetParent(parent, false);
+            p.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(n, -0.04f);
+            p.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(n, 0f);
+            p.transform.localScale = Vector3.one * scale;
+
+            MeshPart("MainCluster", crystalMesh, p.transform, Vector3.zero, new Vector3(8f, 20f, -6f), new Vector3(0.95f, 0.92f, 0.95f), primaryGlow);
+            MeshPart("SubClusterA", crystalMesh, p.transform, new Vector3(0.32f, 0f, 0.14f), new Vector3(-12f, 65f, 14f), new Vector3(0.62f, 0.65f, 0.62f), primaryGlow);
+            MeshPart("SubClusterB", crystalMesh, p.transform, new Vector3(-0.28f, 0f, -0.18f), new Vector3(14f, -35f, -12f), new Vector3(0.55f, 0.48f, 0.55f), secondaryGlow);
+        }
+
+        private static void BuildSphericalGravelCluster(
+            Transform parent,
+            string name,
+            Mesh boulderMesh,
+            Vector3 unitNormal,
+            System.Random rng,
+            Material rockMat,
+            Material shadowMat)
+        {
+            Vector3 n = unitNormal.normalized;
+            var cluster = new GameObject(name);
+            cluster.transform.SetParent(parent, false);
+            cluster.transform.position = SphericalPlanetMath.GetSurfacePointFromNormal(n, -0.05f);
+            cluster.transform.rotation = SphericalPlanetMath.CreateSurfaceRotation(n, (float)(rng.NextDouble() * 360.0));
+
+            // Referans görseldeki doğal çöl çakıl ve kaya kümesi (1-2 orta boy kaya + 6-9 ufak çakıl taşı)
+            float mainScale = Mathf.Lerp(1.6f, 3.4f, (float)rng.NextDouble());
+            MeshPart(
+                "MainBoulder",
+                boulderMesh,
+                cluster.transform,
+                Vector3.zero,
+                new Vector3(0f, (float)(rng.NextDouble() * 360.0), 0f),
+                new Vector3(mainScale, mainScale * Mathf.Lerp(0.55f, 0.85f, (float)rng.NextDouble()), mainScale * 0.88f),
+                rockMat);
+
+            int pebbleCount = 5 + rng.Next(5);
+            for (int i = 0; i < pebbleCount; i++)
+            {
+                float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+                float dist = Mathf.Lerp(2.2f, 9.5f, (float)rng.NextDouble());
+                float ps = Mathf.Lerp(0.55f, 1.45f, (float)rng.NextDouble());
+                MeshPart(
+                    $"Pebble_{i}",
+                    boulderMesh,
+                    cluster.transform,
+                    new Vector3(Mathf.Cos(ang) * dist, -0.04f, Mathf.Sin(ang) * dist),
+                    new Vector3(0f, (float)(rng.NextDouble() * 360.0), 0f),
+                    new Vector3(ps, ps * 0.55f, ps * 0.82f),
+                    (i % 3 == 0) ? shadowMat : rockMat);
+            }
         }
 
         private static void RebuildMiningStationVisuals(MiningStation mine, Dictionary<string, Material> m, Dictionary<string, Mesh> meshes, int oreVariant)

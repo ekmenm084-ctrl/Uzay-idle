@@ -22,7 +22,7 @@ namespace AstroCore.Drones
 
         public IReadOnlyList<MiningStation> MiningStations => miningStations;
         public IReadOnlyList<DroneController> ActiveDrones => activeDrones;
-        public Vector3 HubHoverPosition => transform.position + Vector3.up * (2.5f * StructureScale);
+        public Vector3 HubHoverPosition => transform.position + transform.up * (2.5f * StructureScale);
 
         private void Awake()
         {
@@ -82,7 +82,8 @@ namespace AstroCore.Drones
                 if (station == null || !station.IsUnlocked) continue;
                 if (station.StoredOre <= BigNumber.Zero) continue;
 
-                float score = station.FillRatio;
+                float dist = Vector3.Distance(transform.position, station.transform.position);
+                float score = station.FillRatio / (1f + dist * 0.015f);
                 if (score > highestScore)
                 {
                     highestScore = score;

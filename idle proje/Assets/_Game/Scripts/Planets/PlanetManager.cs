@@ -281,10 +281,23 @@ namespace AstroCore.Planets
         private void ApplyPlanetVisualTheme(PlanetConfigSO cfg)
         {
             if (cfg == null || terrainPlateauRenderer == null) return;
-            Material mat = terrainPlateauRenderer.sharedMaterial;
-            if (mat != null && mat.HasProperty("_BaseColor"))
+
+            var mpb0 = new MaterialPropertyBlock();
+            terrainPlateauRenderer.GetPropertyBlock(mpb0, 0);
+            mpb0.SetColor("_BaseColor", cfg.groundTint);
+            terrainPlateauRenderer.SetPropertyBlock(mpb0, 0);
+
+            if (terrainPlateauRenderer.sharedMaterials != null && terrainPlateauRenderer.sharedMaterials.Length > 1)
             {
-                mat.SetColor("_BaseColor", cfg.groundTint);
+                Color patchCol = new Color(
+                    cfg.groundTint.r * 0.90f,
+                    cfg.groundTint.g * 0.85f,
+                    cfg.groundTint.b * 0.82f,
+                    1f);
+                var mpb1 = new MaterialPropertyBlock();
+                terrainPlateauRenderer.GetPropertyBlock(mpb1, 1);
+                mpb1.SetColor("_BaseColor", patchCol);
+                terrainPlateauRenderer.SetPropertyBlock(mpb1, 1);
             }
         }
     }

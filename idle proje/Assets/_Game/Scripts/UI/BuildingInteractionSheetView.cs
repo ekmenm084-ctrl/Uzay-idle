@@ -304,9 +304,7 @@ namespace AstroCore.UI
 
         private static float PlanarDistance(Vector3 a, Vector3 b)
         {
-            float dx = a.x - b.x;
-            float dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
+            return Vector3.Distance(a, b);
         }
 
         private static Component FindStationOnHit(Transform t)

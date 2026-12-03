@@ -2,6 +2,7 @@ using AstroCore.Buildings;
 using AstroCore.Core;
 using AstroCore.Data;
 using AstroCore.Economy;
+using AstroCore.Planets;
 using UnityEngine;
 
 namespace AstroCore.Drones
@@ -203,23 +204,53 @@ namespace AstroCore.Drones
         {
             float thrusterBoost = UpgradeManager.Instance != null ? UpgradeManager.Instance.FlightThrustersMultiplier : 1f;
             float speed = (config != null ? config.baseMoveSpeed : 32.5f) * speedMultiplier * thrusterBoost;
-            Vector3 toTarget = destination - transform.position;
+            Vector3 prevPos = transform.position;
+            Vector3 toTarget = destination - prevPos;
             float distance = toTarget.magnitude;
 
-            if (distance <= 0.40f)
+            if (distance <= 0.45f)
             {
                 transform.position = destination;
                 ResetVisualTilt();
                 return true;
             }
 
-            Vector3 dir = toTarget / distance;
-            transform.position = Vector3.MoveTowards(transform.position, destination, speed * Time.deltaTime);
+            // Küre içinden geçmemesi için gezegen merkezi etrafında yörüngesel kavisli (great-circle) uçuş
+            Vector3 vCur = prevPos - SphericalPlanetMath.PlanetCenter;
+            Vector3 vDst = destination - SphericalPlanetMath.PlanetCenter;
+            float rCur = Mathf.Max(1f, vCur.magnitude);
+            float rDst = Mathf.Max(1f, vDst.magnitude);
+            float angleRad = Vector3.Angle(vCur, vDst) * Mathf.Deg2Rad;
 
-            Vector3 flatDir = new Vector3(dir.x, 0f, dir.z);
-            if (flatDir.sqrMagnitude > 0.001f)
+            Vector3 nextPos;
+            if (angleRad > 0.08f)
             {
-                Quaternion targetYaw = Quaternion.LookRotation(flatDir.normalized, Vector3.up);
+                float minCruiseRadius = SphericalPlanetMath.PlanetRadius + 14f;
+                float targetRadius = angleRad > 0.22f ? Mathf.Max(rDst, minCruiseRadius) : rDst;
+                float angularStep = (speed / Mathf.Max(rCur, minCruiseRadius)) * Time.deltaTime;
+                Vector3 uNext = Vector3.RotateTowards(vCur / rCur, vDst / rDst, angularStep, 0f).normalized;
+                float rNext = Mathf.MoveTowards(rCur, targetRadius, speed * 0.65f * Time.deltaTime);
+                nextPos = SphericalPlanetMath.PlanetCenter + uNext * rNext;
+            }
+            else
+            {
+                nextPos = Vector3.MoveTowards(prevPos, destination, speed * Time.deltaTime);
+            }
+
+            Vector3 localUp = SphericalPlanetMath.GetSurfaceNormal(nextPos);
+            float minGroundClearance = SphericalPlanetMath.GetTerrainRadiusAtNormal(localUp) + 3.0f;
+            Vector3 fromCenter = nextPos - SphericalPlanetMath.PlanetCenter;
+            if (fromCenter.magnitude < minGroundClearance)
+            {
+                nextPos = SphericalPlanetMath.PlanetCenter + localUp * minGroundClearance;
+            }
+
+            transform.position = nextPos;
+
+            Vector3 tangentMove = Vector3.ProjectOnPlane(nextPos - prevPos, localUp);
+            if (tangentMove.sqrMagnitude > 1e-5f)
+            {
+                Quaternion targetYaw = Quaternion.LookRotation(tangentMove.normalized, localUp);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetYaw, 10f * Time.deltaTime);
             }
 

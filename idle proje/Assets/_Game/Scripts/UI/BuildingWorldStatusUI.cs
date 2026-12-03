@@ -65,13 +65,31 @@ namespace AstroCore.UI
                 visible = false;
             }
 
+            if (mainCam == null) mainCam = Camera.main;
+
+            // Kürenin arka yarımküresinde (kameradan öteye bakan yüzeyde) kalan bina etiketlerini gizle
+            if (visible && mainCam != null)
+            {
+                Vector3 stationUp = transform.parent != null
+                    ? SphericalPlanetMath.GetSurfaceNormal(transform.parent.position)
+                    : SphericalPlanetMath.GetSurfaceNormal(transform.position);
+
+                if (Vector3.Dot(stationUp, mainCam.transform.forward) > 0.12f)
+                {
+                    visible = false;
+                }
+                else if (!mainCam.orthographic && Vector3.Distance(mainCam.transform.position, transform.position) > 195f)
+                {
+                    visible = false;
+                }
+            }
+
             if (worldCanvas != null && worldCanvas.enabled != visible)
             {
                 worldCanvas.enabled = visible;
             }
             if (!visible) return;
 
-            if (mainCam == null) mainCam = Camera.main;
             if (mainCam != null)
             {
                 transform.rotation = mainCam.transform.rotation;

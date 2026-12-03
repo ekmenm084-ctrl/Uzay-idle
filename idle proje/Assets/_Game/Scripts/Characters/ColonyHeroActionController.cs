@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using AstroCore.Art;
 using AstroCore.Buildings;
 using AstroCore.CameraInput;
+using AstroCore.Planets;
 using UnityEngine;
 using UnityEngine.Pool;
 using UnityEngine.Rendering;
@@ -239,21 +240,21 @@ namespace AstroCore.Characters
                 fxContainer,
                 ColonyPalette.DustTerracotta,
                 maxParticles: 64,
-                gravity: -0.15f);
+                gravity: 0f);
 
             miningSparksPs = CreateConfiguredParticleSystem(
                 "MiningCrystalSparksPS",
                 fxContainer,
                 ColonyPalette.CrystalCyan,
                 maxParticles: 96,
-                gravity: 0.85f);
+                gravity: 0f);
 
             siloDepositBurstPs = CreateConfiguredParticleSystem(
                 "SiloDepositBurstPS",
                 fxContainer,
                 ColonyPalette.CrystalCyan,
                 maxParticles: 64,
-                gravity: -0.25f);
+                gravity: 0f);
 
             var beamGo = new GameObject("HeroPlasmaMiningBeam");
             beamGo.transform.SetParent(fxContainer, false);
@@ -540,14 +541,17 @@ namespace AstroCore.Characters
             bool isMoving = locomotion != null && locomotion.IsMoving;
             MiningStation mineTarget = boundBase != null ? boundBase.ActivePlayerMiningTarget : null;
 
-            // 1. Maden Kazma Durumu
+            // 1. Maden Kazma Durumu (360° küre üzerindeki tüm yönelimlerle tam uyumlu!)
             if (!isMoving && mineTarget != null)
             {
                 IsActivelyMining = true;
-                Vector3 crystalCenter = mineTarget.transform.position + new Vector3(-0.9f, 4.6f, 0.8f);
+                Vector3 crystalCenter = mineTarget.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0.16f));
                 float sweepX = Mathf.Sin(Time.time * 4.2f) * 1.15f;
                 float sweepY = Mathf.Cos(Time.time * 5.8f) * 0.75f;
-                Vector3 beamHitPoint = crystalCenter + new Vector3(sweepX, sweepY, -sweepX * 0.5f);
+                Vector3 beamHitPoint = crystalCenter
+                    + mineTarget.transform.right * sweepX
+                    + mineTarget.transform.up * sweepY
+                    - mineTarget.transform.forward * (sweepX * 0.5f);
 
                 if (locomotion != null) locomotion.SetIdleFacingTarget(true, crystalCenter);
                 boundRig.SetActionMode(CharacterActionMode.Mining);
@@ -575,9 +579,7 @@ namespace AstroCore.Characters
                 }
 
                 Vector3 consoleScreenWorld = boundBase.transform.TransformPoint(new Vector3(1.05f, 1.05f, -0.45f));
-                float distToConsole = Vector2.Distance(
-                    new Vector2(transform.position.x, transform.position.z),
-                    new Vector2(boundBase.ConsoleWorldPosition.x, boundBase.ConsoleWorldPosition.z));
+                float distToConsole = Vector3.Distance(transform.position, boundBase.ConsoleWorldPosition);
 
                 if (distToConsole <= 9.5f)
                 {
@@ -615,7 +617,8 @@ namespace AstroCore.Characters
 
             if (boundBase.ActivePlayerMiningTarget != null)
             {
-                point = boundBase.ActivePlayerMiningTarget.transform.position + Vector3.up * 4.5f;
+                Transform mt = boundBase.ActivePlayerMiningTarget.transform;
+                point = mt.position + mt.up * 4.5f;
                 return true;
             }
 
@@ -634,10 +637,13 @@ namespace AstroCore.Characters
 
             Vector3 startWorld = cutterMuzzle != null
                 ? cutterMuzzle.position
-                : transform.position + Vector3.up * 2.4f - transform.forward * 0.9f;
+                : transform.position + transform.up * 2.4f - transform.forward * 0.9f;
 
-            bool secondMine = mine != null && (mine.name.Contains("02") || mine.transform.position.x > 0f);
-            Color accentCol = secondMine ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
+            bool goldAccent = mine != null && (
+                (mine.Resource != null && mine.Resource.name.Contains("Sulfur"))
+                || mine.name.Contains("02")
+                || mine.name.Contains("Sulfur"));
+            Color accentCol = goldAccent ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
 
             laserLine.enabled = true;
             laserLine.SetPosition(0, startWorld);
@@ -662,12 +668,13 @@ namespace AstroCore.Characters
             if (count > 0 && miningSparksPs != null)
             {
                 sparkEmitAccumulator -= count;
+                Vector3 sparkUp = mine != null ? mine.transform.up : SphericalPlanetMath.GetSurfaceNormal(hitWorld);
                 for (int i = 0; i < count; i++)
                 {
                     var ep = new ParticleSystem.EmitParams
                     {
                         position = hitWorld + Random.insideUnitSphere * 0.25f,
-                        velocity = (Random.onUnitSphere + Vector3.up * 0.8f).normalized * Random.Range(3.2f, 8.5f),
+                        velocity = (Random.onUnitSphere + sparkUp * 0.85f).normalized * Random.Range(3.2f, 8.5f),
                         startSize = Random.Range(0.28f, 0.56f),
                         startLifetime = Random.Range(0.22f, 0.45f),
                         startColor = (i % 2 == 0) ? accentCol : ColonyPalette.SparkOrange
@@ -688,16 +695,22 @@ namespace AstroCore.Characters
             if (footDustPs == null) return;
             if (boundBase != null && boundBase.IsHeroInsideBase) return; // Üs içindeki temiz metal zeminde kızıl toz çıkmaz!
 
-            Vector3 spawnBase = new Vector3(footWorldPos.x, Mathf.Max(0.06f, footWorldPos.y), footWorldPos.z);
+            Vector3 localUp = SphericalPlanetMath.GetSurfaceNormal(footWorldPos);
+            Quaternion surfaceBasis = SphericalPlanetMath.CreateSurfaceRotation(localUp, 0f);
+            Vector3 tRight = surfaceBasis * Vector3.right;
+            Vector3 tFwd = surfaceBasis * Vector3.forward;
+            Vector3 spawnBase = SphericalPlanetMath.ProjectToSurface(footWorldPos, 0.06f);
+
             for (int i = 0; i < 5; i++)
             {
                 Vector2 randCircle = Random.insideUnitCircle * 0.35f;
+                Vector3 tangentOffset = tRight * randCircle.x + tFwd * randCircle.y;
                 Color dustCol = Color.Lerp(ColonyPalette.DustTerracotta, ColonyPalette.TerrainSecondary, Random.value * 0.55f);
                 dustCol.a = 0.68f;
                 var ep = new ParticleSystem.EmitParams
                 {
-                    position = spawnBase + new Vector3(randCircle.x, Random.Range(0.04f, 0.18f), randCircle.y),
-                    velocity = new Vector3(randCircle.x * 3.4f, Random.Range(0.8f, 2.1f), randCircle.y * 3.4f),
+                    position = spawnBase + tangentOffset + localUp * Random.Range(0.04f, 0.18f),
+                    velocity = tangentOffset * 3.4f + localUp * Random.Range(0.8f, 2.1f),
                     startSize = Random.Range(0.55f, 1.05f),
                     startLifetime = Random.Range(0.32f, 0.52f),
                     startColor = dustCol
@@ -735,19 +748,21 @@ namespace AstroCore.Characters
             if (boundRig != null) boundRig.TriggerActionPulse();
             if (mine == null || crystalArcPool == null) return;
 
-            bool secondMine = mine.name.Contains("02") || mine.transform.position.x > 0f;
-            Material mat = secondMine && goldGlowMat != null ? goldGlowMat : cyanGlowMat;
-            Color trailCol = secondMine ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
+            bool goldMine = (mine.Resource != null && mine.Resource.name.Contains("Sulfur"))
+                || mine.name.Contains("02")
+                || mine.name.Contains("Sulfur");
+            Material mat = goldMine && goldGlowMat != null ? goldGlowMat : cyanGlowMat;
+            Color trailCol = goldMine ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
 
-            Vector3 startPos = mine.transform.position + new Vector3(
-                Random.Range(-1.4f, 0.6f),
-                Random.Range(3.6f, 5.8f),
-                Random.Range(-0.6f, 1.2f));
+            Vector3 startPos = mine.transform.TransformPoint(new Vector3(
+                Random.Range(-0.28f, 0.12f),
+                Random.Range(0.72f, 1.16f),
+                Random.Range(-0.12f, 0.24f)));
 
             SpawnFlyingCrystalArc(
                 startPos,
                 backpackRoot != null ? backpackRoot : transform,
-                transform.position + Vector3.up * 2.4f,
+                transform.position + transform.up * 2.4f,
                 arcHeight: 4.4f,
                 duration: 0.40f,
                 mat: mat,
@@ -833,7 +848,8 @@ namespace AstroCore.Characters
 
                 Vector3 endWorld = arc.DynamicEndTarget != null ? arc.DynamicEndTarget.position : arc.FallbackEndWorld;
                 Vector3 pos = Vector3.Lerp(arc.StartWorld, endWorld, t);
-                pos.y += 4f * t * (1f - t) * arc.ArcHeight;
+                Vector3 localUp = SphericalPlanetMath.GetSurfaceNormal(pos);
+                pos += localUp * (4f * t * (1f - t) * arc.ArcHeight);
 
                 arc.Tf.position = pos;
                 arc.Tf.Rotate(new Vector3(240f, 420f, 180f) * dt, Space.Self);

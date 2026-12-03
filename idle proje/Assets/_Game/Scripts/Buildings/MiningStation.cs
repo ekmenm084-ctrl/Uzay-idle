@@ -69,7 +69,7 @@ namespace AstroCore.Buildings
 
         public Vector3 HoverPosition => droneHoverPoint != null
             ? droneHoverPoint.position
-            : transform.position + Vector3.up * 11.0f;
+            : transform.position + transform.up * 11.0f;
 
         public event Action<MiningStation> OnInventoryChanged;
 

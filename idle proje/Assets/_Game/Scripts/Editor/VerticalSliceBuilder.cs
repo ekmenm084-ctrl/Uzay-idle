@@ -104,7 +104,7 @@ namespace AstroCore.EditorTools
                 var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPaths[i]);
                 if (rp != null)
                 {
-                    rp.shadowDistance = 420f;
+                    rp.shadowDistance = 650f;
                     EditorUtility.SetDirty(rp);
                 }
             }
@@ -116,11 +116,11 @@ namespace AstroCore.EditorTools
             if (camRig == null) return;
 
             camRig.ConfigureWorldScale(
-                camDist: 240f,
+                camDist: 260f,
                 defOrtho: 48f,
-                orthoLimits: new Vector2(10f, 160f),
-                boundsX: new Vector2(-360f, 360f),
-                boundsZ: new Vector2(-360f, 360f),
+                orthoLimits: new Vector2(10f, 280f),
+                boundsX: new Vector2(-500f, 500f),
+                boundsZ: new Vector2(-500f, 500f),
                 fpEyeHeight: 2.96f);
             EditorUtility.SetDirty(camRig);
             if (camRig.TargetCamera != null)
@@ -238,7 +238,7 @@ namespace AstroCore.EditorTools
             var palette01 = AssetDatabase.LoadAssetAtPath<ColonyPaletteSO>("Assets/_Game/Data/Planets/Palette_Planet01_RedDust.asset");
             var defs = new (string id, string title, float mult, double target, Color ground, Color accent)[]
             {
-                ("DESERT-01", "Kızıl Çöl (DESERT-01)", 1.0f, 120d, new Color(0.72f, 0.33f, 0.22f), new Color(0.10f, 0.90f, 1.00f)),
+                ("DESERT-01", "Kızıl Çöl (DESERT-01)", 1.0f, 120d, new Color(0.87f, 0.47f, 0.27f), new Color(0.10f, 0.90f, 1.00f)),
                 ("ICE-02", "Buzul Uydu (ICE-02)", 1.8f, 350d, new Color(0.45f, 0.68f, 0.85f), new Color(0.40f, 0.95f, 1.00f)),
                 ("VOLCANIC-03", "Volkanik Kuşak (VOLCANIC-03)", 3.0f, 800d, new Color(0.28f, 0.22f, 0.24f), new Color(1.00f, 0.42f, 0.12f)),
                 ("MUSHROOM-04", "Mantar Vadisi (MUSHROOM-04)", 5.0f, 1600d, new Color(0.32f, 0.24f, 0.48f), new Color(0.85f, 0.35f, 1.00f)),
@@ -370,7 +370,8 @@ namespace AstroCore.EditorTools
             DroneHub hub = Object.FindAnyObjectByType<DroneHub>();
 
             Renderer plateauRenderer = null;
-            GameObject plateau = GameObject.Find("Planet_MainPlateau");
+            GameObject plateau = GameObject.Find("Planet_SphericalGlobe");
+            if (plateau == null) plateau = GameObject.Find("Planet_MainPlateau");
             if (plateau != null) plateauRenderer = plateau.GetComponent<Renderer>();
 
             var planetMgr = EnsureManager<PlanetManager>(coreRoot, "PlanetManager");

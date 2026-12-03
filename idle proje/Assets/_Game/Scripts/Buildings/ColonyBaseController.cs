@@ -256,9 +256,10 @@ namespace AstroCore.Buildings
 
             Vector3 localHero = transform.InverseTransformPoint(heroTransform.position);
 
-            // Histerezisli iç mekan algılama (kapı eşiğinde titreme yapmaz)
+            // Histerezisli 3D iç mekan algılama (Güney Kutbu'nda y = -420 iken tetiklenmez!)
             float zEnterThreshold = IsHeroInsideBase ? (interiorMinXZ.y - 0.35f) : (interiorMinXZ.y + 0.12f);
-            bool insideNow = localHero.x >= interiorMinXZ.x && localHero.x <= interiorMaxXZ.x
+            bool insideNow = localHero.y >= -1.2f && localHero.y <= 3.8f
+                          && localHero.x >= interiorMinXZ.x && localHero.x <= interiorMaxXZ.x
                           && localHero.z >= zEnterThreshold && localHero.z <= interiorMaxXZ.y;
 
             if (insideNow != IsHeroInsideBase)
@@ -266,11 +267,9 @@ namespace AstroCore.Buildings
                 SetInsideState(insideNow, immediateCameraFocus: false);
             }
 
-            // Dış kapı yakınlık kontrolü ("ÜSSE GİR" butonunu tetikler ve kapı kanatlarını aralar)
+            // Dış kapı 3D yakınlık kontrolü ("ÜSSE GİR" butonunu tetikler ve kapı kanatlarını aralar)
             Vector3 padWorld = OutsideDoorWorldPosition;
-            float distToOutsidePad = Vector2.Distance(
-                new Vector2(heroTransform.position.x, heroTransform.position.z),
-                new Vector2(padWorld.x, padWorld.z));
+            float distToOutsidePad = Vector3.Distance(heroTransform.position, padWorld);
 
             IsHeroNearOutsideDoor = !IsHeroInsideBase && distToOutsidePad <= 3.65f * StructureScale;
 
@@ -342,9 +341,7 @@ namespace AstroCore.Buildings
                 {
                     MiningStation m = sceneMines[i];
                     if (m == null || !m.IsUnlocked) continue;
-                    float d = Vector2.Distance(
-                        new Vector2(heroTransform.position.x, heroTransform.position.z),
-                        new Vector2(m.transform.position.x, m.transform.position.z));
+                    float d = Vector3.Distance(heroTransform.position, m.transform.position);
 
                     if (d <= 3.55f * StructureScale && d < bestDist)
                     {
@@ -382,8 +379,10 @@ namespace AstroCore.Buildings
                         double shardReward = Math.Max(1d, Math.Floor(gained * 0.5d));
                         EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
 
-                        bool isSecondMine = foundMine.name.Contains("02") || foundMine.transform.position.x > 0f;
-                        if (isSecondMine)
+                        bool givesGold = (foundMine.Resource != null && (foundMine.Resource.name.Contains("Sulfur") || foundMine.Resource.name.Contains("Iron")))
+                            || foundMine.name.Contains("02")
+                            || foundMine.name.Contains("Sulfur");
+                        if (givesGold)
                         {
                             EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(1d));
                         }
@@ -407,8 +406,8 @@ namespace AstroCore.Buildings
             {
                 Vector3 siloPos = siloClusterAnchor != null ? siloClusterAnchor.position : transform.TransformPoint(new Vector3(-0.25f, 0.2f, 0.85f));
                 Vector3 consPos = ConsoleWorldPosition;
-                float dSilo = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(siloPos.x, siloPos.z));
-                float dCons = Vector2.Distance(new Vector2(heroTransform.position.x, heroTransform.position.z), new Vector2(consPos.x, consPos.z));
+                float dSilo = Vector3.Distance(heroTransform.position, siloPos);
+                float dCons = Vector3.Distance(heroTransform.position, consPos);
 
                 if (dSilo <= 3.10f * StructureScale || dCons <= 2.55f * StructureScale)
                 {
