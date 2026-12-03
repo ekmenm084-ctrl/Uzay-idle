@@ -313,8 +313,8 @@ namespace AstroCore.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = palette.skyAndShadow;
-            RenderSettings.fogStartDistance = 420f;
-            RenderSettings.fogEndDistance = 950f;
+            RenderSettings.fogStartDistance = 800f;
+            RenderSettings.fogEndDistance = 1900f;
 
             // 1. Çekirdek Yönetici (Doğrudan MainColony'de Play basıldığında da çalışır)
             var coreRoot = new GameObject("--- CORE & MANAGERS ---");

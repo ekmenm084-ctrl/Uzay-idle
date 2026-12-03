@@ -11,7 +11,7 @@ namespace AstroCore.Characters
     public sealed class ColonyHeroLocomotion : MonoBehaviour
     {
         private const float StructureScale = 5f;
-        private const float MapScale = 10f;
+        private const float MapScale = 20f;
 
         [Header("Hareket ve Dönüş Hızları")]
         [SerializeField] private float walkSpeed = 6.5f;
@@ -24,14 +24,12 @@ namespace AstroCore.Characters
         [Header("Referanslar")]
         [SerializeField] private IsometricCameraRig cameraRig;
 
-        // Dairesel engeller (x, z, yarıçap) — 5x Büyütülmüş Yapılar ve Üs İçeriği:
+        // Sabit dairesel engeller (x, z, yarıçap): İç Mekan Siloları, Konsol ve Roket Rampası
         private static readonly Vector3[] BuildingObstacles =
         {
             new Vector3(-0.32f * StructureScale,  2.28f * StructureScale, 1.40f * StructureScale), // İç Mekan Merkez 4'lü Cam Silo Kümesi
             new Vector3( 1.85f * StructureScale,  0.00f * StructureScale, 0.62f * StructureScale), // İç Mekan Kavisli Hologram Konsol Masası
             new Vector3(-8.40f * StructureScale,  3.60f * StructureScale, 1.95f * StructureScale), // LaunchpadStation_Main
-            new Vector3(-7.60f * StructureScale, -5.40f * StructureScale, 1.55f * StructureScale), // MiningStation_01_Copper
-            new Vector3( 7.40f * StructureScale, -5.60f * StructureScale, 1.55f * StructureScale), // MiningStation_02_Iron
         };
 
         // 5x Ana Üs Duvar Segmentleri (ax, az, bx, bz) — Ön X-Şimşek Kapısı (x: -8.00 .. +6.00) TAM AÇIKTIR!
@@ -46,6 +44,7 @@ namespace AstroCore.Characters
 
         private CharacterRigController cachedRig;
         private Transform lastChild;
+        private Buildings.MiningStation[] sceneMines;
         private float previousYawDeg;
         private float previousSpeed;
         private bool hasFacingOverride;
@@ -313,6 +312,30 @@ namespace AstroCore.Characters
                 {
                     Vector2 pushDir = d > 1e-4f ? (delta / d) : Vector2.down;
                     xz = obsCenter + pushDir * minDist;
+                }
+            }
+
+            // Haritadaki tüm (rastgele dağılmış) maden istasyonları için dinamik çarpışma
+            if (sceneMines == null || sceneMines.Length == 0)
+            {
+                sceneMines = FindObjectsByType<Buildings.MiningStation>();
+            }
+            if (sceneMines != null)
+            {
+                const float mineRadius = 1.65f * StructureScale;
+                float minDist = mineRadius + heroRadius;
+                for (int i = 0; i < sceneMines.Length; i++)
+                {
+                    if (sceneMines[i] == null) continue;
+                    Vector3 mp = sceneMines[i].transform.position;
+                    Vector2 obsCenter = new Vector2(mp.x, mp.z);
+                    Vector2 delta = xz - obsCenter;
+                    float d = delta.magnitude;
+                    if (d < minDist)
+                    {
+                        Vector2 pushDir = d > 1e-4f ? (delta / d) : Vector2.down;
+                        xz = obsCenter + pushDir * minDist;
+                    }
                 }
             }
 

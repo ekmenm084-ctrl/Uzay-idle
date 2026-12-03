@@ -20,14 +20,20 @@ namespace AstroCore.Buildings
         [SerializeField] private bool isUnlocked = true;
         [SerializeField] private OreVeinDepletion veinDepletion;
 
-        [Header("Drone Bağlantı Noktası")]
+        [Header("Drone Bağlantı Noktası ve Mekanik Animasyon")]
         [SerializeField] private Transform droneHoverPoint;
+        [SerializeField] private Transform drillHeadTransform;
+        [SerializeField] private Transform drillArmTransform;
+        [SerializeField] private Transform beaconGlowTransform;
 
         private BigNumber storedOre = BigNumber.Zero;
         private double fractionalAccumulator;
         private float overchargeRemaining;
         private float pulseTimer;
         private Vector3 restLocalScale = Vector3.one;
+        private Vector3 drillArmBaseLocalPos;
+        private bool drillArmBaseCaptured;
+        private float mechAnimPhase;
 
         public BuildingConfigSO Config => config;
         public ResourceDefinitionSO Resource => resourceDefinition;
@@ -88,11 +94,29 @@ namespace AstroCore.Buildings
             {
                 veinDepletion = GetComponent<OreVeinDepletion>();
             }
+            if (drillArmTransform != null)
+            {
+                drillArmBaseLocalPos = drillArmTransform.localPosition;
+                drillArmBaseCaptured = true;
+            }
+        }
+
+        public void ConfigureVisualAnimators(Transform drillHead, Transform drillArm, Transform beaconGlow)
+        {
+            drillHeadTransform = drillHead;
+            drillArmTransform = drillArm;
+            beaconGlowTransform = beaconGlow;
+            if (drillArmTransform != null)
+            {
+                drillArmBaseLocalPos = drillArmTransform.localPosition;
+                drillArmBaseCaptured = true;
+            }
         }
 
         private void Update()
         {
             UpdateScalePulse();
+            UpdateMechanicalRigAnimation();
             if (overchargeRemaining > 0f)
             {
                 overchargeRemaining = Mathf.Max(0f, overchargeRemaining - Time.deltaTime);
@@ -208,6 +232,39 @@ namespace AstroCore.Buildings
             float sy = 1f + Mathf.Sin(t * Mathf.PI) * 0.13f;
             transform.localScale = new Vector3(restLocalScale.x * s, restLocalScale.y * sy, restLocalScale.z * s);
             if (pulseTimer <= 0f) transform.localScale = restLocalScale;
+        }
+
+        private void UpdateMechanicalRigAnimation()
+        {
+            if (!isUnlocked) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+
+            bool depleted = veinDepletion != null && veinDepletion.IsDepleted;
+            float speedMult = IsOvercharged ? 2.2f : (depleted || IsStorageFull ? 0.25f : 1.0f);
+            mechAnimPhase += dt * speedMult;
+
+            if (drillHeadTransform != null)
+            {
+                drillHeadTransform.Rotate(Vector3.up, 420f * speedMult * dt, Space.Self);
+            }
+
+            if (drillArmTransform != null)
+            {
+                if (!drillArmBaseCaptured)
+                {
+                    drillArmBaseLocalPos = drillArmTransform.localPosition;
+                    drillArmBaseCaptured = true;
+                }
+                float plunge = Mathf.Sin(mechAnimPhase * 6.5f) * 0.06f;
+                drillArmTransform.localPosition = drillArmBaseLocalPos + new Vector3(0f, plunge, 0f);
+            }
+
+            if (beaconGlowTransform != null)
+            {
+                float s = 1f + Mathf.Sin(mechAnimPhase * 4.2f) * 0.16f;
+                beaconGlowTransform.localScale = new Vector3(0.22f * s, 0.22f * s, 0.22f * s);
+            }
         }
     }
 }

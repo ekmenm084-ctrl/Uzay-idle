@@ -15,13 +15,13 @@ namespace AstroCore.CameraInput
         [Header("İzometrik Açı ve Kadraj")]
         [SerializeField] private Camera targetCamera;
         [SerializeField] private Vector3 isometricEulerAngles = new Vector3(38f, 45f, 0f);
-        [SerializeField] private float cameraDistance = 220f;
+        [SerializeField] private float cameraDistance = 240f;
         [SerializeField, Range(8f, 160f)] private float defaultOrthoSize = 48f;
-        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(10f, 130f);
+        [SerializeField] private Vector2 orthoSizeLimits = new Vector2(10f, 160f);
 
-        [Header("Harita Sınırları (10x Harita) ve Yumuşatma")]
-        [SerializeField] private Vector2 panBoundsX = new Vector2(-180f, 180f);
-        [SerializeField] private Vector2 panBoundsZ = new Vector2(-180f, 180f);
+        [Header("Harita Sınırları (20x Geniş Harita) ve Yumuşatma")]
+        [SerializeField] private Vector2 panBoundsX = new Vector2(-360f, 360f);
+        [SerializeField] private Vector2 panBoundsZ = new Vector2(-360f, 360f);
         [SerializeField, Range(0.05f, 0.5f)] private float panSmoothTime = 0.14f;
         [SerializeField, Range(0.05f, 0.5f)] private float zoomSmoothTime = 0.12f;
 
@@ -164,7 +164,7 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = false;
                 targetCamera.fieldOfView = firstPersonFov;
                 targetCamera.nearClipPlane = 0.08f;
-                targetCamera.farClipPlane = 1200f;
+                targetCamera.farClipPlane = 2000f;
 
                 ApplyHeroShadowOnlyMode(true);
                 PositionFirstPersonCamera();
@@ -176,7 +176,7 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = desiredOrthoSize;
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 1200f;
+                targetCamera.farClipPlane = 2000f;
 
                 if (firstPersonHeroRoot != null)
                 {
@@ -253,7 +253,7 @@ namespace AstroCore.CameraInput
                 targetCamera.orthographic = true;
                 targetCamera.orthographicSize = Mathf.Clamp(defaultOrthoSize, orthoSizeLimits.x, orthoSizeLimits.y);
                 targetCamera.nearClipPlane = 0.3f;
-                targetCamera.farClipPlane = 1200f;
+                targetCamera.farClipPlane = 2000f;
                 PositionCameraTransform();
             }
         }

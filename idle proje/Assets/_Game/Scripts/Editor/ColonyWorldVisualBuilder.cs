@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using AstroCore.Buildings;
 using AstroCore.Characters;
+using AstroCore.Data;
 using AstroCore.Drones;
 using AstroCore.UI;
 using TMPro;
@@ -22,9 +23,9 @@ namespace AstroCore.EditorTools
         private const string MatDir = "Assets/_Game/Art/Materials/Colony3D";
         private const string TexDir = "Assets/_Game/Art/Textures/ColonyBase";
 
-        // Ölçek Çarpanları: Yapılar, Üs İçeriği ve Öğeler 5x | Harita 10x (Karakterler 1x hariç)
+        // Ölçek Çarpanları: Yapılar, Üs İçeriği ve Öğeler 5x | Harita 20x (Geniş Yürünebilir Mars Alanı)
         public const float StructureScale = 5f;
-        public const float MapScale = 10f;
+        public const float MapScale = 20f;
 
         // Ana Üs Dünya Konumu ve Boyutları
         public static readonly Vector3 BaseWorldOrigin = new Vector3(0f, 0f, 1.40f * StructureScale);
@@ -143,30 +144,59 @@ namespace AstroCore.EditorTools
                 Object.DestroyImmediate(envRoot.transform.GetChild(i).gameObject);
             }
 
-            // 1. Geniş Mars Platosu — Harita 10 Kat Büyütülmüş (Yumuşak pahlı kenar hissi + kraterler + ufuk kanyon kayalıkları)
+            // 1. Geniş Mars Platosu — Harita 20 Kat Büyütülmüş (Karakterin gezeceği dev alan + kraterler + ufuk kanyon kayalıkları)
             Prim("Planet_LowerCrater", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -1.75f * MapScale, 0f), Vector3.zero, new Vector3(52f * MapScale, 1.1f * MapScale, 52f * MapScale), m["CanyonShadow"]);
             GameObject mainPlateau = Prim("Planet_MainPlateau", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, -0.52f * MapScale, 0f), Vector3.zero, new Vector3(33.5f * MapScale, 0.52f * MapScale, 33.5f * MapScale), m["MarsPlateau"], keepCollider: true);
             Prim("Planet_CourtyardTone", PrimitiveType.Cylinder, envRoot.transform, new Vector3(0f, 0.004f, 0.6f * MapScale), Vector3.zero, new Vector3(24.5f * MapScale, 0.01f, 24.5f * MapScale), m["MarsSand"]);
 
-            // 2. Ufuk Çizgisinde Katmanlı Mars Kanyon Kayalıkları (10x harita ufkunda, 5x kaya boyutunda)
+            // 2. Ufuk Çizgisinde Katmanlı Mars Kanyon Kayalıkları (20x harita ufkunda, 5x-7x kaya boyutunda)
             var cliffsRoot = new GameObject("HorizonMesaCliffs");
             cliffsRoot.transform.SetParent(envRoot.transform, false);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-11.5f * MapScale, 0f,  9.2f * MapScale),  22f, 1.35f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 12.2f * MapScale, 0f,  8.8f * MapScale), -26f, 1.40f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-13.2f * MapScale, 0f, -1.8f * MapScale),  58f, 1.15f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
-            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 13.0f * MapScale, 0f, -2.4f * MapScale), -48f, 1.20f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-11.5f * MapScale, 0f,  9.2f * MapScale),  22f, 1.55f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 12.2f * MapScale, 0f,  8.8f * MapScale), -26f, 1.60f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(-13.2f * MapScale, 0f, -1.8f * MapScale),  58f, 1.35f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( 13.0f * MapScale, 0f, -2.4f * MapScale), -48f, 1.40f * StructureScale, m["CanyonRock"],   m["MarsPlateau"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3( -3.5f * MapScale, 0f, -12.6f * MapScale), 12f, 1.45f * StructureScale, m["CanyonShadow"], m["CanyonRock"]);
+            BuildMesaCliffGroup(cliffsRoot.transform, meshes["BevelBox_Soft"], new Vector3(  5.2f * MapScale, 0f,  12.4f * MapScale),-16f, 1.50f * StructureScale, m["CanyonRock"],   m["CanyonShadow"]);
 
-            // 3. Üs Çevresi Küçük Kraterler, Çakıl Taşları ve Parlayan Altın / Yakut Kristal Kümeleri (Tam 5 Kat Büyütülmüş!)
+            // 3. Üs Çevresi ve Geniş Mars Platosu Boyunca Kraterler, Çakıl Taşları ve Parlayan Kristal Kümeleri
             var propsRoot = new GameObject("CourtyardDetails");
             propsRoot.transform.SetParent(envRoot.transform, false);
 
             BuildFlatCrater(propsRoot.transform, new Vector3( 3.9f * StructureScale, -0.14f, -3.4f * StructureScale), 1.05f, m["CanyonRock"], m["CraterDeep"]);
             BuildFlatCrater(propsRoot.transform, new Vector3(-4.8f * StructureScale, -0.14f, -3.8f * StructureScale), 0.88f, m["CanyonRock"], m["CraterDeep"]);
 
-            // Üs duvarı dibindeki parlayan sarı-altın ve yakut-mor kristal öbekleri (5x boyut ve üs çevresi konumlar!)
+            // Üs duvarı dibindeki parlayan sarı-altın ve yakut-mor kristal öbekleri
             BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-2.65f * StructureScale, 0.02f, -1.55f * StructureScale), 1.00f * StructureScale, m["GlowGold"], m["GlowOrange"]);
             BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3( 4.15f * StructureScale, 0.02f, -0.55f * StructureScale), 0.95f * StructureScale, m["GlowGold"], m["GlowMagenta"]);
             BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], new Vector3(-4.55f * StructureScale, 0.02f,  1.20f * StructureScale), 0.85f * StructureScale, m["GlowViolet"], m["GlowOrange"]);
+
+            // Geniş 20x haritada keşif hissini artıran rastgele kraterler, kayalar ve kristal öbekleri
+            var envRng = new System.Random(20261203);
+            Material[] patchPrimaries = { m["GlowCyan"], m["GlowGold"], m["GlowViolet"], m["GlowEmerald"] };
+            Material[] patchAccents = { m["GlowOrange"], m["GlowMagenta"], m["GlowCyan"] };
+            for (int c = 0; c < 14; c++)
+            {
+                float ang = (float)(envRng.NextDouble() * Mathf.PI * 2.0);
+                float dist = Mathf.Lerp(56f, 268f, (float)envRng.NextDouble());
+                Vector3 cPos = new Vector3(Mathf.Cos(ang) * dist, -0.14f, Mathf.Sin(ang) * dist);
+                BuildFlatCrater(propsRoot.transform, cPos, Mathf.Lerp(0.85f, 1.85f, (float)envRng.NextDouble()), m["CanyonRock"], m["CraterDeep"]);
+            }
+            for (int k = 0; k < 18; k++)
+            {
+                float ang = (float)(envRng.NextDouble() * Mathf.PI * 2.0);
+                float dist = Mathf.Lerp(50f, 260f, (float)envRng.NextDouble());
+                Vector3 pPos = new Vector3(Mathf.Cos(ang) * dist, 0.02f, Mathf.Sin(ang) * dist);
+                if (k % 2 == 0)
+                {
+                    BuildGlowingCrystalPatch(propsRoot.transform, meshes["CrystalChunk"], pPos, Mathf.Lerp(0.75f, 1.25f, (float)envRng.NextDouble()) * StructureScale, patchPrimaries[k % patchPrimaries.Length], patchAccents[k % patchAccents.Length]);
+                }
+                else
+                {
+                    Vector3 rockScale = new Vector3(Mathf.Lerp(0.8f, 1.9f, (float)envRng.NextDouble()), Mathf.Lerp(0.45f, 1.1f, (float)envRng.NextDouble()), Mathf.Lerp(0.7f, 1.7f, (float)envRng.NextDouble())) * StructureScale;
+                    MeshPart($"WildRock_{k}", meshes["BevelBox_Soft"], propsRoot.transform, pPos + Vector3.up * (rockScale.y * 0.35f), new Vector3(0f, (float)(envRng.NextDouble() * 360.0), 0f), rockScale, (k % 3 == 0) ? m["CanyonShadow"] : m["CanyonRock"]);
+                }
+            }
 
             // Yerde doğal Mars taşları (5x boyut)
             Vector3[] pebbles =
@@ -196,13 +226,96 @@ namespace AstroCore.EditorTools
             // 1. ANA İÇİNE GİRİLEBİLİR MODERN ÜS (Resim 1, 2 ve 3 ile Birebir!)
             BuildWalkInColonyBase(scene, m, meshes, hub, refinery);
 
-            // 2. Dış Sahadaki 2 Kristal Maden Kuyusu ve Kargo Roketi Rampası (Tam 5 Kat Büyütülmüş!)
-            foreach (MiningStation mine in mines)
+            // 2. Dış Sahadaki 2 Ana Maden + Haritanın Çeşitli Yerlerine Rastgele Dağıtılmış 10 Gerçekçi Maden (Toplam 12 Maden, 5x Ölçek)
+            Transform colonyRoot = hub != null && hub.transform.parent != null
+                ? hub.transform.parent
+                : GameObject.Find("--- COLONY BUILDINGS & DRONES ---")?.transform;
+
+            // Eski ekstra rastgele madenleri temizle (01 ve 02 korunur, 03..12 taze rastgele konumlarla kurulur)
+            var coreMines = new List<MiningStation>();
+            foreach (MiningStation existingMine in mines)
+            {
+                if (existingMine == null) continue;
+                if (existingMine.name == "MiningStation_01_Copper" || existingMine.name == "MiningStation_02_Iron")
+                {
+                    coreMines.Add(existingMine);
+                }
+                else
+                {
+                    Object.DestroyImmediate(existingMine.gameObject);
+                }
+            }
+
+            BuildingConfigSO miningCfg = AssetDatabase.LoadAssetAtPath<BuildingConfigSO>("Assets/_Game/Data/Buildings/Building_MiningStation.asset");
+            ResourceDefinitionSO copperRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Copper.asset");
+            ResourceDefinitionSO ironRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Iron.asset");
+            ResourceDefinitionSO sulfurRes = AssetDatabase.LoadAssetAtPath<ResourceDefinitionSO>("Assets/_Game/Data/Resources/Ore_Sulfur.asset");
+            ResourceDefinitionSO[] orePool = { copperRes, ironRes, sulfurRes };
+
+            var allActiveMines = new List<MiningStation>(12);
+            var placedPositions = new List<Vector2>(14)
+            {
+                new Vector2(0f, 7f),          // Ana Üs merkezi
+                new Vector2(-42f, 18f)        // Kargo Roketi Rampası
+            };
+
+            foreach (MiningStation mine in coreMines)
             {
                 bool second = mine.name.Contains("02") || mine.transform.position.x > 0f;
-                mine.transform.position = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
+                Vector3 pos = (second ? new Vector3(7.4f, 0f, -5.6f) : new Vector3(-7.6f, 0f, -5.4f)) * StructureScale;
+                mine.transform.position = pos;
                 mine.transform.localScale = Vector3.one * StructureScale;
-                RebuildMiningStationVisuals(mine, m, meshes, second);
+                placedPositions.Add(new Vector2(pos.x, pos.z));
+                RebuildMiningStationVisuals(mine, m, meshes, second ? 1 : 0);
+                allActiveMines.Add(mine);
+            }
+
+            // Haritanın çeşitli yerlerine rastgele dağılmış 10 yeni gerçekçi maden kuyusu (yarıçap 58m .. 252m)
+            var mineRng = new System.Random(System.Environment.TickCount);
+            const int extraMineCount = 10;
+            for (int idx = 0; idx < extraMineCount; idx++)
+            {
+                Vector3 spawnPos = FindRandomMineSpot(mineRng, placedPositions, minRadius: 58f, maxRadius: 252f, minSpacing: 46f);
+                placedPositions.Add(new Vector2(spawnPos.x, spawnPos.z));
+
+                int variant = idx % 3; // 0: Bakır, 1: Demir, 2: Sülfür
+                ResourceDefinitionSO res = orePool[variant] != null ? orePool[variant] : copperRes;
+                string suffix = variant == 0 ? "Copper" : (variant == 1 ? "Iron" : "Sulfur");
+
+                var mineGo = new GameObject($"MiningStation_{idx + 3:00}_{suffix}");
+                if (colonyRoot != null) mineGo.transform.SetParent(colonyRoot, false);
+                mineGo.transform.position = spawnPos;
+                mineGo.transform.rotation = Quaternion.Euler(0f, (float)(mineRng.NextDouble() * 360.0), 0f);
+                mineGo.transform.localScale = Vector3.one * StructureScale;
+
+                var newMine = mineGo.AddComponent<MiningStation>();
+                mineGo.AddComponent<Mining.OreVeinDepletion>();
+
+                RebuildMiningStationVisuals(newMine, m, meshes, variant);
+
+                var mSo = new SerializedObject(newMine);
+                mSo.FindProperty("config").objectReferenceValue = miningCfg;
+                mSo.FindProperty("resourceDefinition").objectReferenceValue = res;
+                mSo.FindProperty("level").intValue = 1;
+                mSo.FindProperty("isUnlocked").boolValue = true;
+                mSo.FindProperty("droneHoverPoint").objectReferenceValue = mineGo.transform.Find("DroneHoverPoint");
+                mSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(newMine);
+
+                allActiveMines.Add(newMine);
+            }
+
+            if (hub != null)
+            {
+                var hSo = new SerializedObject(hub);
+                SerializedProperty listProp = hSo.FindProperty("miningStations");
+                listProp.arraySize = allActiveMines.Count;
+                for (int i = 0; i < allActiveMines.Count; i++)
+                {
+                    listProp.GetArrayElementAtIndex(i).objectReferenceValue = allActiveMines[i];
+                }
+                hSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(hub);
             }
 
             if (launchpad != null)
@@ -757,7 +870,34 @@ namespace AstroCore.EditorTools
             }
         }
 
-        private static void RebuildMiningStationVisuals(MiningStation mine, Dictionary<string, Material> m, Dictionary<string, Mesh> meshes, bool secondMine)
+        private static Vector3 FindRandomMineSpot(System.Random rng, List<Vector2> occupied, float minRadius, float maxRadius, float minSpacing)
+        {
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                float angle = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+                float radius = Mathf.Lerp(minRadius, maxRadius, (float)rng.NextDouble());
+                float x = Mathf.Cos(angle) * radius;
+                float z = Mathf.Sin(angle) * radius;
+
+                // Ana üs merkez bölgesinden uzak tut
+                if (Mathf.Abs(x) < 42f && z > -38f && z < 44f) continue;
+
+                bool tooClose = false;
+                for (int i = 0; i < occupied.Count; i++)
+                {
+                    if (Vector2.Distance(new Vector2(x, z), occupied[i]) < minSpacing)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+                if (!tooClose) return new Vector3(x, 0f, z);
+            }
+            float fallbackAng = occupied.Count * 1.1f;
+            return new Vector3(Mathf.Cos(fallbackAng) * minRadius, 0f, Mathf.Sin(fallbackAng) * minRadius);
+        }
+
+        private static void RebuildMiningStationVisuals(MiningStation mine, Dictionary<string, Material> m, Dictionary<string, Mesh> meshes, int oreVariant)
         {
             Transform hover = mine.transform.Find("DroneHoverPoint");
             ClearChildren(mine.transform, hover != null ? new HashSet<string> { "DroneHoverPoint" } : null);
@@ -765,25 +905,75 @@ namespace AstroCore.EditorTools
             {
                 var hp = new GameObject("DroneHoverPoint");
                 hp.transform.SetParent(mine.transform, false);
-                hp.transform.localPosition = new Vector3(0f, 2.55f, 0f);
+                hp.transform.localPosition = new Vector3(0f, 2.75f, 0f);
+            }
+            else
+            {
+                hover.localPosition = new Vector3(0f, 2.75f, 0f);
             }
 
-            Material crystalMat = secondMine ? m["GlowGold"] : m["GlowCyan"];
-            Material accentMat = secondMine ? m["HabitatCobalt"] : m["HabitatOrange"];
+            Material crystalMat = oreVariant == 1 ? m["GlowGold"] : (oreVariant == 2 ? m["GlowOrange"] : m["GlowCyan"]);
+            Material secondaryCrystalMat = oreVariant == 1 ? m["GlowViolet"] : (oreVariant == 2 ? m["GlowGold"] : m["GlowEmerald"]);
+            Material accentMat = oreVariant == 1 ? m["HabitatCobalt"] : (oreVariant == 2 ? m["RocketCrimson"] : m["HabitatOrange"]);
 
-            Prim("PadOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.08f, 0f), Vector3.zero, new Vector3(3.20f, 0.08f, 3.20f), m["SlateTrim"]);
-            Prim("PadNeonRim", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.11f, 0f), Vector3.zero, new Vector3(2.96f, 0.055f, 2.96f), crystalMat);
-            MeshPart("RockBed", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.25f, 0.24f, 0.18f), new Vector3(0f, 22f, 0f), new Vector3(1.95f, 0.34f, 1.75f), m["CanyonRock"]);
+            // 1. Doğal Katmanlı Krater Çukuru & Kaya Damarı Tabanı (Gerçekçi Jeolojik Görünüm)
+            Prim("CraterRimOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(3.65f, 0.06f, 3.65f), m["CanyonShadow"]);
+            Prim("PadOuter", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.09f, 0f), Vector3.zero, new Vector3(3.25f, 0.07f, 3.25f), m["DarkBasalt"]);
+            Prim("PadNeonRim", PrimitiveType.Cylinder, mine.transform, new Vector3(0f, 0.13f, 0f), Vector3.zero, new Vector3(2.96f, 0.035f, 2.96f), crystalMat);
+            Prim("OreCraterBed", PrimitiveType.Cylinder, mine.transform, new Vector3(-0.18f, 0.15f, 0.14f), Vector3.zero, new Vector3(2.45f, 0.04f, 2.45f), m["CraterDeep"]);
 
-            MeshPart("Crystal_Tall", meshes["CrystalChunk"], mine.transform, new Vector3(-0.48f, 0.25f, 0.24f), new Vector3(10f, 25f, -8f), new Vector3(1.55f, 2.45f, 1.55f), crystalMat);
-            MeshPart("Crystal_Mid",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.06f, 0.25f, 0.56f), new Vector3(-14f, 48f, 12f), new Vector3(1.20f, 1.75f, 1.20f), crystalMat);
-            MeshPart("Crystal_Side", meshes["CrystalChunk"], mine.transform, new Vector3(-0.78f, 0.25f, -0.14f), new Vector3(16f, -20f, 18f), new Vector3(1.05f, 1.35f, 1.05f), secondMine ? m["GlowViolet"] : m["GlowEmerald"]);
+            // Doğal çok katmanlı kaya oluşumu + çevre taşları
+            MeshPart("RockMound_Main", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.32f, 0.30f, 0.22f), new Vector3(4f, 22f, -3f), new Vector3(2.15f, 0.52f, 1.92f), m["CanyonRock"]);
+            MeshPart("RockMound_Back", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.68f, 0.44f, 0.45f), new Vector3(-8f, 54f, 6f), new Vector3(1.32f, 0.68f, 1.18f), m["CanyonShadow"]);
+            MeshPart("RockMound_Side", meshes["BevelBox_Soft"], mine.transform, new Vector3( 0.25f, 0.26f, 0.68f), new Vector3(6f, -32f, -5f), new Vector3(1.12f, 0.40f, 0.96f), m["CanyonRock"]);
+            MeshPart("OreBoulder_A", meshes["BevelBox_Soft"], mine.transform, new Vector3(-1.22f, 0.22f, -0.68f), new Vector3(12f, 18f, 8f), new Vector3(0.55f, 0.34f, 0.48f), m["CanyonShadow"]);
+            MeshPart("OreBoulder_B", meshes["BevelBox_Soft"], mine.transform, new Vector3( 1.05f, 0.20f,  0.88f), new Vector3(-10f, 70f, 4f), new Vector3(0.48f, 0.28f, 0.44f), m["CanyonRock"]);
 
-            MeshPart("DrillBody", meshes["BevelBox_Unit"], mine.transform, new Vector3(0.55f, 0.58f, -0.35f), new Vector3(0f, -25f, 0f), new Vector3(1.06f, 0.78f, 0.96f), m["CeramicWhite"]);
-            MeshPart("DrillCap",  meshes["BevelBox_Unit"], mine.transform, new Vector3(0.55f, 1.08f, -0.35f), new Vector3(0f, -25f, 0f), new Vector3(0.86f, 0.36f, 0.78f), accentMat);
-            MeshPart("DrillEmitter", meshes["BevelBox_Soft"], mine.transform, new Vector3(-0.12f, 1.06f, 0.12f), Vector3.zero, new Vector3(0.32f, 0.32f, 0.32f), m["GlowOrange"]);
+            // 2. Zengin Çoklu Kristal Damarı Kümesi (6 Asimetrik Kristal)
+            MeshPart("Crystal_Tall",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.48f, 0.36f,  0.24f), new Vector3(10f, 25f, -8f),   new Vector3(1.68f, 2.65f, 1.68f), crystalMat);
+            MeshPart("Crystal_Mid",   meshes["CrystalChunk"], mine.transform, new Vector3(-0.04f, 0.34f,  0.58f), new Vector3(-14f, 48f, 12f), new Vector3(1.28f, 1.92f, 1.28f), crystalMat);
+            MeshPart("Crystal_Side",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.84f, 0.32f, -0.14f), new Vector3(16f, -20f, 18f), new Vector3(1.12f, 1.48f, 1.12f), secondaryCrystalMat);
+            MeshPart("Crystal_Back",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.56f, 0.42f,  0.66f), new Vector3(-18f, 85f, -12f),new Vector3(1.05f, 1.65f, 1.05f), secondaryCrystalMat);
+            MeshPart("Crystal_LowA",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.22f, 0.28f, -0.32f), new Vector3(24f, 15f, -18f), new Vector3(0.86f, 1.15f, 0.86f), crystalMat);
+            MeshPart("Crystal_LowB",  meshes["CrystalChunk"], mine.transform, new Vector3(-0.98f, 0.28f,  0.38f), new Vector3(-12f, -55f, 22f),new Vector3(0.78f, 1.02f, 0.78f), crystalMat);
 
-            EnsureBoxCollider(mine.gameObject, new Vector3(0f, 0.9f, 0f), new Vector3(3.1f, 1.9f, 3.1f));
+            // 3. Gerçekçi Mekanik Sondaj / Ekskavatör Makinesi (Dönen Matkap + Hareketli Kol + Durum Feneri)
+            var rigRoot = new GameObject("ExcavatorRig");
+            rigRoot.transform.SetParent(mine.transform, false);
+            rigRoot.transform.localPosition = new Vector3(0.68f, 0.16f, -0.44f);
+            rigRoot.transform.localRotation = Quaternion.Euler(0f, -34f, 0f);
+
+            MeshPart("RigChassis", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0f, 0.22f, 0f), Vector3.zero, new Vector3(1.18f, 0.36f, 1.14f), m["SlateTrim"]);
+            MeshPart("RigReactorBody", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.08f, 0.66f, 0.12f), Vector3.zero, new Vector3(0.92f, 0.68f, 0.88f), m["CeramicWhite"]);
+            MeshPart("RigArmorCap", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.08f, 1.06f, 0.12f), Vector3.zero, new Vector3(0.82f, 0.26f, 0.78f), accentMat);
+            MeshPart("OreHopper", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(0.42f, 0.56f, -0.24f), new Vector3(0f, 0f, -12f), new Vector3(0.44f, 0.52f, 0.56f), m["AlloySilver"]);
+
+            // Gantry & Hidrolik Matkap Kolu
+            MeshPart("GantryPostL", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3(-0.34f, 0.92f, -0.32f), new Vector3(12f, 0f, 0f), new Vector3(0.16f, 1.24f, 0.16f), m["SlateNavy"]);
+            MeshPart("GantryPostR", meshes["BevelBox_Unit"], rigRoot.transform, new Vector3( 0.24f, 0.92f, -0.32f), new Vector3(12f, 0f, 0f), new Vector3(0.16f, 1.24f, 0.16f), m["SlateNavy"]);
+
+            var drillArm = new GameObject("DrillArmPivot");
+            drillArm.transform.SetParent(rigRoot.transform, false);
+            drillArm.transform.localPosition = new Vector3(-0.08f, 1.18f, -0.44f);
+            drillArm.transform.localRotation = Quaternion.Euler(28f, 0f, 0f);
+
+            MeshPart("DrillSleeve", meshes["BevelBox_Unit"], drillArm.transform, Vector3.zero, Vector3.zero, new Vector3(0.42f, 0.44f, 0.42f), m["AlloySilver"]);
+
+            var drillHead = new GameObject("DrillAugerHead");
+            drillHead.transform.SetParent(drillArm.transform, false);
+            drillHead.transform.localPosition = new Vector3(0f, -0.38f, 0f);
+            Prim("AugerShaft", PrimitiveType.Cylinder, drillHead.transform, Vector3.zero, Vector3.zero, new Vector3(0.24f, 0.34f, 0.24f), m["SlateTrim"]);
+            MeshPart("AugerFinA", meshes["BevelBox_Flat"], drillHead.transform, new Vector3(0f, -0.05f, 0f), new Vector3(0f, 0f, 22f), new Vector3(0.44f, 0.08f, 0.14f), m["AlloySilver"]);
+            MeshPart("AugerFinB", meshes["BevelBox_Flat"], drillHead.transform, new Vector3(0f, -0.18f, 0f), new Vector3(0f, 90f, 22f), new Vector3(0.36f, 0.08f, 0.14f), m["AlloySilver"]);
+            Prim("PlasmaDrillTip", PrimitiveType.Sphere, drillHead.transform, new Vector3(0f, -0.36f, 0f), Vector3.zero, new Vector3(0.26f, 0.28f, 0.26f), m["GlowOrange"]);
+
+            // Durum Feneri Direği
+            MeshPart("BeaconPole", meshes["BevelBox_Flat"], rigRoot.transform, new Vector3(0.36f, 1.38f, 0.34f), Vector3.zero, new Vector3(0.09f, 0.62f, 0.09f), m["SlateNavy"]);
+            GameObject beaconGlow = Prim("BeaconGlow", PrimitiveType.Sphere, rigRoot.transform, new Vector3(0.36f, 1.72f, 0.34f), Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), crystalMat);
+
+            mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform);
+
+            EnsureBoxCollider(mine.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(3.3f, 2.2f, 3.3f));
             EditorUtility.SetDirty(mine.gameObject);
         }
 
@@ -827,8 +1017,8 @@ namespace AstroCore.EditorTools
             MiningStation[] mines = Object.FindObjectsByType<MiningStation>();
             foreach (MiningStation mine in mines)
             {
-                bool second = mine.name.Contains("02") || mine.transform.position.x > 0f;
-                AttachSingleWorldBar(mine.transform, new Vector3(0f, 2.55f, 0f), worldBarBg, second ? "Demir Madeni" : "Bakır Madeni");
+                string label = mine.Resource != null ? mine.Resource.displayName : (mine.name.Contains("Iron") || mine.name.Contains("02") ? "Demir Madeni" : (mine.name.Contains("Sulfur") ? "Sülfür Madeni" : "Bakır Madeni"));
+                AttachSingleWorldBar(mine.transform, new Vector3(0f, 2.75f, 0f), worldBarBg, label);
             }
 
             LaunchpadStation padSt = Object.FindAnyObjectByType<LaunchpadStation>();

@@ -58,6 +58,9 @@ MonoBehaviour:
   isUnlocked: 1
   veinDepletion: {fileID: 0}
   droneHoverPoint: {fileID: 0}
+  drillHeadTransform: {fileID: 0}
+  drillArmTransform: {fileID: 0}
+  beaconGlowTransform: {fileID: 0}
 --- !u!65 &4798507366256460943
 BoxCollider:
   m_ObjectHideFlags: 0

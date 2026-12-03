@@ -116,11 +116,11 @@ namespace AstroCore.EditorTools
             if (camRig == null) return;
 
             camRig.ConfigureWorldScale(
-                camDist: 220f,
+                camDist: 240f,
                 defOrtho: 48f,
-                orthoLimits: new Vector2(10f, 130f),
-                boundsX: new Vector2(-180f, 180f),
-                boundsZ: new Vector2(-180f, 180f),
+                orthoLimits: new Vector2(10f, 160f),
+                boundsX: new Vector2(-360f, 360f),
+                boundsZ: new Vector2(-360f, 360f),
                 fpEyeHeight: 2.96f);
             EditorUtility.SetDirty(camRig);
             if (camRig.TargetCamera != null)
