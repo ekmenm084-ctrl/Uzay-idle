@@ -480,9 +480,9 @@ namespace AstroCore.Characters
                 Quaternion mineHeadRot = Quaternion.Euler(12f + strike * 5f, -6f, 0f);
 
                 // Sağ kol kazmayı yukarı kaldırıp (-Z önüne) aşağı indirir
-                Quaternion mineRUp = Quaternion.Euler(58f + lift * 52f - strike * 34f, -12f + swing * 6f, 10f);
-                Quaternion mineRFore = Quaternion.Euler(34f + lift * 22f - strike * 16f, 0f, 0f);
-                Quaternion mineRHand = Quaternion.Euler(-12f - strike * 18f + lift * 10f, 0f, 0f);
+                Quaternion mineRUp = Quaternion.Euler(48f + lift * 68f - strike * 26f, -10f + swing * 6f, 12f);
+                Quaternion mineRFore = Quaternion.Euler(28f + lift * 28f - strike * 14f, 0f, 0f);
+                Quaternion mineRHand = Quaternion.Euler(-8f - strike * 24f + lift * 14f, 0f, 0f);
 
                 // Sol kol denge sağlar
                 Quaternion mineLUp = Quaternion.Euler(26f - swing * 8f, 14f, -12f);

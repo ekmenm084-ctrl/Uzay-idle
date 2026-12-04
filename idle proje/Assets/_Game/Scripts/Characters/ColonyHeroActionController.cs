@@ -499,17 +499,17 @@ namespace AstroCore.Characters
             {
                 cutterToolRoot = Instantiate(miningPickaxePrefab, rHand);
                 cutterToolRoot.name = "MiningPickaxe3D";
-                cutterToolRoot.transform.localPosition = new Vector3(0.02f, -0.02f, -0.05f);
-                cutterToolRoot.transform.localRotation = Quaternion.Euler(-76f, 0f, 0f);
-                cutterToolRoot.transform.localScale = Vector3.one * 1.25f;
+                cutterToolRoot.transform.localPosition = new Vector3(0.01f, -0.04f, -0.03f);
+                cutterToolRoot.transform.localRotation = Quaternion.Euler(-95f, 0f, 0f);
+                cutterToolRoot.transform.localScale = Vector3.one * 1.15f;
                 cutterMuzzle = cutterToolRoot.transform.Find("PickaxeStrikePoint");
             }
             else
             {
                 cutterToolRoot = new GameObject("MiningPickaxe3D");
                 cutterToolRoot.transform.SetParent(rHand, false);
-                cutterToolRoot.transform.localPosition = new Vector3(0.02f, -0.02f, -0.05f);
-                cutterToolRoot.transform.localRotation = Quaternion.Euler(-76f, 0f, 0f);
+                cutterToolRoot.transform.localPosition = new Vector3(0.01f, -0.04f, -0.03f);
+                cutterToolRoot.transform.localRotation = Quaternion.Euler(-95f, 0f, 0f);
 
                 AddAttachmentMesh("CutterBody", bevelBoxUnitMesh, cutterToolRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.08f, 0.52f, 0.08f), frameSlateMat, trackForFpsHide: false);
                 AddAttachmentMesh("CutterHead", bevelBoxFlatMesh, cutterToolRoot.transform, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(0.10f, 0.10f, 0.44f), accentOrangeMat, trackForFpsHide: false);
@@ -676,25 +676,24 @@ namespace AstroCore.Characters
                 || mine.name.Contains("Sulfur"));
             Color accentCol = goldAccent ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
 
-            laserLine.enabled = true;
-            laserLine.SetPosition(0, startWorld);
-            laserLine.SetPosition(1, hitWorld);
+            // Elinde gerçek kazma olduğu için lazer ışını kapalı tutulur; kazma darbesiyle kıvılcım ve ışık çıkar
+            if (laserLine != null && laserLine.enabled) laserLine.enabled = false;
 
-            float pulse = 0.24f + Mathf.Sin(Time.time * 44f) * 0.07f;
-            laserLine.startWidth = pulse;
-            laserLine.endWidth = pulse * 0.68f;
-            laserLine.startColor = accentCol;
-            laserLine.endColor = ColonyPalette.SunlightWarm;
+            float swingPhase = Mathf.Sin(Time.time * 6.2f);
+            bool impactNow = swingPhase < -0.35f;
 
             if (laserImpactLight != null)
             {
-                laserImpactLight.enabled = true;
-                laserImpactLight.transform.position = hitWorld + (startWorld - hitWorld).normalized * 0.6f;
-                laserImpactLight.color = accentCol;
-                laserImpactLight.intensity = 3.2f + Mathf.Sin(Time.time * 38f) * 1.1f;
+                laserImpactLight.enabled = impactNow;
+                if (impactNow)
+                {
+                    laserImpactLight.transform.position = hitWorld + (startWorld - hitWorld).normalized * 0.5f;
+                    laserImpactLight.color = accentCol;
+                    laserImpactLight.intensity = 3.6f;
+                }
             }
 
-            sparkEmitAccumulator += dt * 28f;
+            sparkEmitAccumulator += dt * (impactNow ? 42f : 8f);
             int count = Mathf.FloorToInt(sparkEmitAccumulator);
             if (count > 0 && miningSparksPs != null)
             {
