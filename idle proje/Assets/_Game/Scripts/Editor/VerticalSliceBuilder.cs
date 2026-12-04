@@ -42,7 +42,9 @@ namespace AstroCore.EditorTools
         {
             EnsureTmpEssentialsImported();
             ConfigureLandscapePlayerSettings();
+            ToolAssetsBuilder.EnsureMiningPickaxeAssets(out Sprite pickaxeIcon);
             var sprites = ImportAndLoadUISprites();
+            if (pickaxeIcon != null) sprites["Icon_Tool_MiningPickaxe"] = pickaxeIcon;
 
             var resources = CreateResources();
             var planets = CreatePlanets(resources);
@@ -645,6 +647,7 @@ namespace AstroCore.EditorTools
 
             view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
+            BuildInventoryHotbarUI(parent, sprites);
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
         }
@@ -1545,7 +1548,7 @@ namespace AstroCore.EditorTools
             cRt.anchorMin = new Vector2(0.5f, 0f);
             cRt.anchorMax = new Vector2(0.5f, 0f);
             cRt.pivot = new Vector2(0.5f, 0f);
-            cRt.anchoredPosition = new Vector2(40f, 18f);
+            cRt.anchoredPosition = new Vector2(40f, 140f);
             cRt.sizeDelta = new Vector2(720f, 210f);
 
             var cardBg = cardGo.AddComponent<UnityEngine.UI.Image>();
@@ -1676,6 +1679,118 @@ namespace AstroCore.EditorTools
 
             promptUi.WireReferences(btnGo, btn, bgImg, lbl, enterSp, exitSp);
             btnGo.SetActive(false);
+        }
+
+        private static void BuildInventoryHotbarUI(Transform hudParent, Dictionary<string, Sprite> sprites)
+        {
+            var barGo = new GameObject("InventoryHotbarPanel");
+            barGo.transform.SetParent(hudParent, false);
+            var barRt = barGo.AddComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0.5f, 0f);
+            barRt.anchorMax = new Vector2(0.5f, 0f);
+            barRt.pivot = new Vector2(0.5f, 0f);
+            barRt.anchoredPosition = new Vector2(0f, 22f);
+            barRt.sizeDelta = new Vector2(408f, 106f);
+
+            var barBg = barGo.AddComponent<UnityEngine.UI.Image>();
+            barBg.color = new Color(0.03f, 0.08f, 0.16f, 0.86f);
+            barBg.raycastTarget = true;
+
+            var topAccent = new GameObject("TopNeonLine");
+            topAccent.transform.SetParent(barGo.transform, false);
+            var taRt = topAccent.AddComponent<RectTransform>();
+            taRt.anchorMin = new Vector2(0f, 1f);
+            taRt.anchorMax = new Vector2(1f, 1f);
+            taRt.pivot = new Vector2(0.5f, 1f);
+            taRt.anchoredPosition = Vector2.zero;
+            taRt.sizeDelta = new Vector2(0f, 3f);
+            var taImg = topAccent.AddComponent<UnityEngine.UI.Image>();
+            taImg.color = new Color(0.18f, 0.86f, 1.00f, 0.90f);
+            taImg.raycastTarget = false;
+
+            var hotbarUi = barGo.AddComponent<InventoryHotbarUI>();
+            var slotRefs = new InventoryHotbarUI.HotbarSlotRefs[4];
+
+            Sprite pickaxeIcon = GetSprite(sprites, "Icon_Tool_MiningPickaxe");
+            const float slotSize = 84f;
+            const float gap = 12f;
+            float startX = -((4f * slotSize + 3f * gap) * 0.5f) + (slotSize * 0.5f);
+
+            for (int i = 0; i < 4; i++)
+            {
+                var slotGo = new GameObject($"HotbarSlot_{i + 1}");
+                slotGo.transform.SetParent(barGo.transform, false);
+                var sRt = slotGo.AddComponent<RectTransform>();
+                sRt.anchorMin = new Vector2(0.5f, 0.5f);
+                sRt.anchorMax = new Vector2(0.5f, 0.5f);
+                sRt.pivot = new Vector2(0.5f, 0.5f);
+                sRt.anchoredPosition = new Vector2(startX + i * (slotSize + gap), -1f);
+                sRt.sizeDelta = new Vector2(slotSize, slotSize);
+
+                var borderImg = slotGo.AddComponent<UnityEngine.UI.Image>();
+                borderImg.color = new Color(0.20f, 0.56f, 0.80f, 0.55f);
+                borderImg.raycastTarget = true;
+
+                var btn = slotGo.AddComponent<UnityEngine.UI.Button>();
+                btn.targetGraphic = borderImg;
+
+                var innerGo = new GameObject("InnerBg");
+                innerGo.transform.SetParent(slotGo.transform, false);
+                var inRt = innerGo.AddComponent<RectTransform>();
+                inRt.anchorMin = Vector2.zero;
+                inRt.anchorMax = Vector2.one;
+                inRt.offsetMin = new Vector2(3f, 3f);
+                inRt.offsetMax = new Vector2(-3f, -3f);
+                var innerImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+                innerImg.color = new Color(0.05f, 0.11f, 0.21f, 0.92f);
+                innerImg.raycastTarget = false;
+
+                UnityEngine.UI.Image iconImg = null;
+                if (i == 0 && pickaxeIcon != null)
+                {
+                    var iconGo = new GameObject("ItemIcon");
+                    iconGo.transform.SetParent(innerGo.transform, false);
+                    var icRt = iconGo.AddComponent<RectTransform>();
+                    icRt.anchorMin = new Vector2(0.12f, 0.20f);
+                    icRt.anchorMax = new Vector2(0.88f, 0.94f);
+                    icRt.offsetMin = Vector2.zero;
+                    icRt.offsetMax = Vector2.zero;
+                    iconImg = iconGo.AddComponent<UnityEngine.UI.Image>();
+                    iconImg.sprite = pickaxeIcon;
+                    iconImg.preserveAspect = true;
+                    iconImg.color = Color.white;
+                    iconImg.raycastTarget = false;
+                }
+
+                TMP_Text keyTxt = CreateLabel(
+                    "KeyNum", innerGo.transform, (i + 1).ToString(),
+                    new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(6f, -3f), new Vector2(22f, 20f),
+                    13, TextAlignmentOptions.TopLeft);
+                keyTxt.color = new Color(0.60f, 0.84f, 0.98f, 0.85f);
+                keyTxt.fontStyle = FontStyles.Bold;
+
+                string slotLabel = i == 0 ? "KAZMA" : "BOŞ";
+                TMP_Text lblTxt = CreateLabel(
+                    "SlotLabel", innerGo.transform, slotLabel,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2(0f, 2f), new Vector2(-4f, 20f),
+                    12, TextAlignmentOptions.Bottom);
+                lblTxt.color = i == 0 ? new Color(0.76f, 0.92f, 1.00f, 0.92f) : new Color(0.45f, 0.56f, 0.68f, 0.55f);
+                lblTxt.fontStyle = FontStyles.Bold;
+
+                slotRefs[i] = new InventoryHotbarUI.HotbarSlotRefs
+                {
+                    button = btn,
+                    background = innerImg,
+                    borderGlow = borderImg,
+                    iconImage = iconImg,
+                    keyText = keyTxt,
+                    labelText = lblTxt
+                };
+            }
+
+            hotbarUi.WireSlots(slotRefs);
         }
 
         private static UnityEngine.UI.Button CreateModePill(string name, Transform parent, Vector2 topRightPos, string label, out UnityEngine.UI.Image bgImg, float width = 52f)

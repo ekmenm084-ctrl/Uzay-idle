@@ -131,6 +131,7 @@ namespace AstroCore.EditorTools
             var actionCtrl = spawnGo.AddComponent<ColonyHeroActionController>();
             var colonyMeshes = ColonyHabitatMeshBuilder.BuildOrLoadAllMeshes();
             var colonyMats = ColonyWorldVisualBuilder.EnsureColonyMaterials();
+            GameObject pickaxePrefab = ToolAssetsBuilder.EnsureMiningPickaxeAssets(out _);
             actionCtrl.ConfigureAssets(
                 colonyMeshes["CrystalChunk"],
                 colonyMeshes["BevelBox_Unit"],
@@ -141,7 +142,8 @@ namespace AstroCore.EditorTools
                 colonyMats["GlowCyan"],
                 colonyMats["GlowGold"],
                 colonyMats["VfxParticleSoft"],
-                colonyMats["VfxPlasmaBeam"]);
+                colonyMats["VfxPlasmaBeam"],
+                pickaxePrefab);
             EditorUtility.SetDirty(actionCtrl);
 
             var charMgr = coreRoot.GetComponentInChildren<CharacterManager>(true);

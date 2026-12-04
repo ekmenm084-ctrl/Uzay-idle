@@ -3,6 +3,7 @@ using AstroCore.Art;
 using AstroCore.Buildings;
 using AstroCore.CameraInput;
 using AstroCore.Planets;
+using AstroCore.UI;
 using UnityEngine;
 using UnityEngine.Pool;
 using UnityEngine.Rendering;
@@ -35,6 +36,7 @@ namespace AstroCore.Characters
         }
 
         [Header("3D Geometri ve Palet Materyalleri")]
+        [SerializeField] private GameObject miningPickaxePrefab;
         [SerializeField] private Mesh crystalMesh;
         [SerializeField] private Mesh bevelBoxUnitMesh;
         [SerializeField] private Mesh bevelBoxFlatMesh;
@@ -89,7 +91,8 @@ namespace AstroCore.Characters
             Material cyanMat,
             Material goldMat,
             Material particleSoft,
-            Material beamMat)
+            Material beamMat,
+            GameObject pickaxePrefab = null)
         {
             crystalMesh = crystal;
             bevelBoxUnitMesh = boxUnit;
@@ -101,6 +104,7 @@ namespace AstroCore.Characters
             goldGlowMat = goldMat;
             softParticleMat = particleSoft;
             plasmaBeamMat = beamMat;
+            if (pickaxePrefab != null) miningPickaxePrefab = pickaxePrefab;
         }
 
         private void Awake()
@@ -484,23 +488,37 @@ namespace AstroCore.Characters
                 backpackOreSlots[i] = chunk.transform;
             }
 
-            // 2. Çift El Plazma Maden Kesici Aleti (Kazı sırasında görünür!)
+            // 2. Sağ Elde 3D Plazma Kazma Modeli (Envanter barında seçildiğinde veya kazmaya gelince görünür!)
             Transform rHand = rig.RightHandPivot != null ? rig.RightHandPivot : chest;
             Transform oldTool = rHand.Find("PlasmaMiningCutter3D");
             if (oldTool != null) Destroy(oldTool.gameObject);
+            Transform oldPickaxe = rHand.Find("MiningPickaxe3D");
+            if (oldPickaxe != null) Destroy(oldPickaxe.gameObject);
 
-            cutterToolRoot = new GameObject("PlasmaMiningCutter3D");
-            cutterToolRoot.transform.SetParent(rHand, false);
-            cutterToolRoot.transform.localPosition = new Vector3(0.05f, -0.02f, -0.14f);
-            cutterToolRoot.transform.localRotation = Quaternion.identity;
+            if (miningPickaxePrefab != null)
+            {
+                cutterToolRoot = Instantiate(miningPickaxePrefab, rHand);
+                cutterToolRoot.name = "MiningPickaxe3D";
+                cutterToolRoot.transform.localPosition = new Vector3(0.02f, -0.02f, -0.05f);
+                cutterToolRoot.transform.localRotation = Quaternion.Euler(-76f, 0f, 0f);
+                cutterToolRoot.transform.localScale = Vector3.one * 1.25f;
+                cutterMuzzle = cutterToolRoot.transform.Find("PickaxeStrikePoint");
+            }
+            else
+            {
+                cutterToolRoot = new GameObject("MiningPickaxe3D");
+                cutterToolRoot.transform.SetParent(rHand, false);
+                cutterToolRoot.transform.localPosition = new Vector3(0.02f, -0.02f, -0.05f);
+                cutterToolRoot.transform.localRotation = Quaternion.Euler(-76f, 0f, 0f);
 
-            AddAttachmentMesh("CutterBody", bevelBoxUnitMesh, cutterToolRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.11f, 0.11f, 0.28f), accentOrangeMat, trackForFpsHide: false);
-            AddAttachmentMesh("CutterCore", bevelBoxFlatMesh, cutterToolRoot.transform, new Vector3(0f, 0.04f, -0.04f), Vector3.zero, new Vector3(0.08f, 0.05f, 0.18f), cyanGlowMat, trackForFpsHide: false);
+                AddAttachmentMesh("CutterBody", bevelBoxUnitMesh, cutterToolRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.08f, 0.52f, 0.08f), frameSlateMat, trackForFpsHide: false);
+                AddAttachmentMesh("CutterHead", bevelBoxFlatMesh, cutterToolRoot.transform, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(0.10f, 0.10f, 0.44f), accentOrangeMat, trackForFpsHide: false);
 
-            var muzzleGo = new GameObject("CutterMuzzle");
-            muzzleGo.transform.SetParent(cutterToolRoot.transform, false);
-            muzzleGo.transform.localPosition = new Vector3(0f, 0.01f, -0.18f);
-            cutterMuzzle = muzzleGo.transform;
+                var muzzleGo = new GameObject("PickaxeStrikePoint");
+                muzzleGo.transform.SetParent(cutterToolRoot.transform, false);
+                muzzleGo.transform.localPosition = new Vector3(0f, 0.24f, 0.22f);
+                cutterMuzzle = muzzleGo.transform;
+            }
 
             cutterToolRoot.SetActive(false);
         }
@@ -540,9 +558,24 @@ namespace AstroCore.Characters
 
             bool isMoving = locomotion != null && locomotion.IsMoving;
             MiningStation mineTarget = boundBase != null ? boundBase.ActivePlayerMiningTarget : null;
+            bool shouldMineNow = !isMoving && mineTarget != null;
+
+            // Karakter kazmaya geldiğinde alt envanter barında Kazma otomatik olarak seçilir ve eline gelir!
+            if (InventoryHotbarUI.Instance != null)
+            {
+                InventoryHotbarUI.Instance.NotifyAutoMiningState(shouldMineNow);
+            }
+
+            bool pickaxeEquipped = shouldMineNow
+                || (InventoryHotbarUI.Instance != null && InventoryHotbarUI.Instance.IsPickaxeSelected);
+
+            if (cutterToolRoot != null && cutterToolRoot.activeSelf != pickaxeEquipped)
+            {
+                cutterToolRoot.SetActive(pickaxeEquipped);
+            }
 
             // 1. Maden Kazma Durumu (360° küre üzerindeki tüm yönelimlerle tam uyumlu!)
-            if (!isMoving && mineTarget != null)
+            if (shouldMineNow)
             {
                 IsActivelyMining = true;
                 Vector3 crystalCenter = mineTarget.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0.16f));
@@ -557,14 +590,12 @@ namespace AstroCore.Characters
                 boundRig.SetActionMode(CharacterActionMode.Mining);
                 boundRig.SetLookAtTarget(true, beamHitPoint);
 
-                if (cutterToolRoot != null && !cutterToolRoot.activeSelf) cutterToolRoot.SetActive(true);
                 UpdateMiningLaserAndSparks(beamHitPoint, mineTarget, dt);
                 return;
             }
 
             IsActivelyMining = false;
             SetLaserActive(false);
-            if (cutterToolRoot != null && cutterToolRoot.activeSelf) cutterToolRoot.SetActive(false);
 
             // 2. Üs İçinde Silolara Cevher Boşaltma veya Hologram Konsol Kullanımı
             if (boundBase != null && boundBase.IsHeroInsideBase && !isMoving)

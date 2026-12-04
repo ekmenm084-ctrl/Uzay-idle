@@ -466,23 +466,27 @@ namespace AstroCore.Characters
 
             if (targetActionMode == CharacterActionMode.Mining)
             {
-                // Aktif Plazma Kazı / Matkap Kesim Duruşu: Sağlam çömelme + çift el kesici + yüksek frekanslı geri tepme titreşimi
-                float drillVib = Mathf.Sin(actionTimer * 36f) * 2.4f;
-                float sweepYaw = Mathf.Sin(actionTimer * 3.4f) * 9.5f;
-                float pump = Mathf.Sin(actionTimer * 7.2f);
+                // Aktif 3D Kazma Sallama Duruşu: Sağlam çömelme + sağ kolla güçlü yukarı-aşağı kazma darbesi
+                float swingCycle = actionTimer * 6.2f;
+                float swing = Mathf.Sin(swingCycle); // +1: kazmayı yukarı kaldır, -1: maden damarına indir
+                float lift = Mathf.Max(0f, swing);
+                float strike = Mathf.Max(0f, -swing);
+                float bodyLean = -12f - strike * 11f + lift * 4f;
 
-                Vector3 mineHipsOff = new Vector3(0f, -0.048f + pump * 0.012f + recoilKick * 0.016f, recoilKick * 0.020f);
-                Quaternion mineHipsRot = Quaternion.Euler(0f, -10f + sweepYaw * 0.25f, 0f);
-                Quaternion mineSpineRot = Quaternion.Euler(-9f + recoilKick * 3.5f, 5f + sweepYaw * 0.35f, 0f);
-                Quaternion mineChestRot = Quaternion.Euler(-13f + recoilKick * 4.5f, 8f + sweepYaw * 0.55f, drillVib * 0.35f);
-                Quaternion mineHeadRot = Quaternion.Euler(14f, -sweepYaw * 0.35f, 0f);
+                Vector3 mineHipsOff = new Vector3(0f, -0.052f - strike * 0.022f, recoilKick * 0.018f);
+                Quaternion mineHipsRot = Quaternion.Euler(0f, -14f + swing * 6f, 0f);
+                Quaternion mineSpineRot = Quaternion.Euler(bodyLean * 0.45f, 8f - swing * 6f, 0f);
+                Quaternion mineChestRot = Quaternion.Euler(bodyLean * 0.65f, 12f - swing * 10f, swing * 3.5f);
+                Quaternion mineHeadRot = Quaternion.Euler(12f + strike * 5f, -6f, 0f);
 
-                Quaternion mineRUp = Quaternion.Euler(54f + drillVib - recoilKick * 8f, -14f + sweepYaw, 8f);
-                Quaternion mineRFore = Quaternion.Euler(38f + recoilKick * 10f - drillVib * 0.8f, 0f, 0f);
-                Quaternion mineRHand = Quaternion.Euler(-8f + drillVib, 0f, 0f);
+                // Sağ kol kazmayı yukarı kaldırıp (-Z önüne) aşağı indirir
+                Quaternion mineRUp = Quaternion.Euler(58f + lift * 52f - strike * 34f, -12f + swing * 6f, 10f);
+                Quaternion mineRFore = Quaternion.Euler(34f + lift * 22f - strike * 16f, 0f, 0f);
+                Quaternion mineRHand = Quaternion.Euler(-12f - strike * 18f + lift * 10f, 0f, 0f);
 
-                Quaternion mineLUp = Quaternion.Euler(58f - drillVib - recoilKick * 7f, 24f + sweepYaw, -10f);
-                Quaternion mineLFore = Quaternion.Euler(44f + recoilKick * 9f + drillVib * 0.8f, 0f, 0f);
+                // Sol kol denge sağlar
+                Quaternion mineLUp = Quaternion.Euler(26f - swing * 8f, 14f, -12f);
+                Quaternion mineLFore = Quaternion.Euler(48f, 0f, 0f);
                 Quaternion mineLHand = Quaternion.Euler(-6f, 0f, 0f);
 
                 Quaternion mineRThigh = Quaternion.Euler(14f, 0f, -4f);

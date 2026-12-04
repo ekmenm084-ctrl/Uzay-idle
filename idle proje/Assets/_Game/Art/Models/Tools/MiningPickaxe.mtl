@@ -1,0 +1,20 @@
+newmtl plasma_orange
+Kd 1.0000 0.4196 0.0000
+d 1.0
+
+newmtl dark_chassis
+Kd 0.1373 0.1529 0.1804
+d 1.0
+
+newmtl grip_rubber
+Kd 0.2431 0.2667 0.3176
+d 1.0
+
+newmtl cyber_cyan
+Kd 0.0000 0.8314 1.0000
+d 1.0
+
+newmtl titanium_head
+Kd 0.5098 0.5490 0.6078
+d 1.0
+
