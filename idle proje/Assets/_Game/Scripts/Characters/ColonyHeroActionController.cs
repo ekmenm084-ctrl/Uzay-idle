@@ -72,6 +72,11 @@ namespace AstroCore.Characters
         private Vector2 fpPointerDownPos;
         private float fpIdlePhase;
         private bool wasFirstPersonLastFrame;
+        private float isoSwingTimer = -1f;
+        private bool isoStrikeDelivered;
+        private MiningStation isoStrikeTarget;
+        private bool isoPointerDownOutsideUi;
+        private Vector2 isoPointerDownPos;
         private LineRenderer laserLine;
         private Light laserImpactLight;
 
@@ -572,16 +577,22 @@ namespace AstroCore.Characters
 
             bool isMoving = locomotion != null && locomotion.IsMoving;
             bool inFirstPerson = cameraRig != null && cameraRig.IsFirstPerson;
-            MiningStation mineTarget = (!inFirstPerson && boundBase != null) ? boundBase.ActivePlayerMiningTarget : null;
-            bool shouldMineNow = !isMoving && mineTarget != null;
 
-            // Karakter izometrikte madene geldiğinde alt envanter barında Kazma otomatik seçilir ve eline gelir!
-            if (InventoryHotbarUI.Instance != null && !inFirstPerson)
+            // İzometrik modda da otomatik kazım YOKTUR! Sadece oyuncu madene mouse ile tıkladığında kazma sallar!
+            if (!inFirstPerson)
             {
-                InventoryHotbarUI.Instance.NotifyAutoMiningState(shouldMineNow);
+                HandleIsometricClickMining(dt);
+            }
+            else
+            {
+                isoSwingTimer = -1f;
+                isoStrikeTarget = null;
+                isoPointerDownOutsideUi = false;
             }
 
-            bool pickaxeEquipped = shouldMineNow
+            bool isIsoSwinging = !inFirstPerson && isoSwingTimer >= 0f && isoStrikeTarget != null;
+
+            bool pickaxeEquipped = isIsoSwinging
                 || (InventoryHotbarUI.Instance != null && InventoryHotbarUI.Instance.IsPickaxeSelected);
 
             // 3. şahıs eldeki kazma yalnızca izometrik modda gösterilir (FPS modunda kameraya bağlı ViewModel gösterilir)
@@ -591,23 +602,34 @@ namespace AstroCore.Characters
                 cutterToolRoot.SetActive(showWorldHandPickaxe);
             }
 
-            // 1. Maden Kazma Durumu (360° küre üzerindeki tüm yönelimlerle tam uyumlu!)
-            if (shouldMineNow)
+            // 1. İzometrik Manuel Tıklamalı Kazma Vuruşu
+            if (isIsoSwinging)
             {
                 IsActivelyMining = true;
-                Vector3 crystalCenter = mineTarget.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0.16f));
-                float sweepX = Mathf.Sin(Time.time * 4.2f) * 1.15f;
-                float sweepY = Mathf.Cos(Time.time * 5.8f) * 0.75f;
-                Vector3 beamHitPoint = crystalCenter
-                    + mineTarget.transform.right * sweepX
-                    + mineTarget.transform.up * sweepY
-                    - mineTarget.transform.forward * (sweepX * 0.5f);
+                Vector3 crystalCenter = isoStrikeTarget.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0.16f));
 
                 if (locomotion != null) locomotion.SetIdleFacingTarget(true, crystalCenter);
                 boundRig.SetActionMode(CharacterActionMode.Mining);
-                boundRig.SetLookAtTarget(true, beamHitPoint);
+                boundRig.SetLookAtTarget(true, crystalCenter);
 
-                UpdateMiningLaserAndSparks(beamHitPoint, mineTarget, dt);
+                isoSwingTimer += dt;
+                if (!isoStrikeDelivered && isoSwingTimer >= 0.16f)
+                {
+                    isoStrikeDelivered = true;
+                    if (boundBase != null)
+                    {
+                        double added = boundBase.PerformManualPickaxeHit(isoStrikeTarget, 1.15f);
+                        if (added > 0d)
+                        {
+                            EmitPickaxeSparksAt(crystalCenter, isoStrikeTarget);
+                        }
+                    }
+                }
+                if (isoSwingTimer >= 0.42f)
+                {
+                    isoSwingTimer = -1f;
+                    isoStrikeTarget = null;
+                }
                 return;
             }
 
@@ -731,6 +753,94 @@ namespace AstroCore.Characters
             }
         }
 
+        private void HandleIsometricClickMining(float dt)
+        {
+            if (Time.timeScale <= 0f) return;
+            if (UIManager.Instance != null && UIManager.Instance.CurrentScreen != UIScreenType.GameplayHUD) return;
+            if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen) return;
+
+            Pointer ptr = Pointer.current;
+            if (ptr == null) return;
+
+            if (ptr.press.wasPressedThisFrame)
+            {
+                isoPointerDownOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
+                isoPointerDownPos = ptr.position.ReadValue();
+            }
+            else if (ptr.press.wasReleasedThisFrame && isoPointerDownOutsideUi)
+            {
+                Vector2 upPos = ptr.position.ReadValue();
+                isoPointerDownOutsideUi = false;
+                if ((upPos - isoPointerDownPos).sqrMagnitude > 324f) return;
+
+                Camera cam = cameraRig != null && cameraRig.TargetCamera != null ? cameraRig.TargetCamera : Camera.main;
+                if (cam == null) return;
+
+                Ray ray = cam.ScreenPointToRay(upPos);
+                if (Physics.Raycast(ray, out RaycastHit hit, 1500f, ~0, QueryTriggerInteraction.Collide))
+                {
+                    Transform cur = hit.transform;
+                    while (cur != null)
+                    {
+                        if (cur.name == "CentralGlassSilos" && boundBase != null && boundBase.IsHeroInsideBase)
+                        {
+                            if (boundBase.CarriedPlayerOre >= 0.5d) boundBase.DepositAllCarriedOreNow();
+                            else if (boundBase.StoredBaseOre >= 0.5d) boundBase.SellAndProcessStoredSiloOre();
+                            return;
+                        }
+                        if (cur.TryGetComponent<MiningStation>(out var clickedMine) && clickedMine.IsUnlocked)
+                        {
+                            float dist = Vector3.Distance(transform.position, clickedMine.transform.position);
+                            if (dist <= 22f)
+                            {
+                                if (boundBase != null && boundBase.IsBackpackFull)
+                                {
+                                    boundBase.PerformManualPickaxeHit(clickedMine, 1f);
+                                    return;
+                                }
+                                if (InventoryHotbarUI.Instance != null && !InventoryHotbarUI.Instance.IsPickaxeSelected)
+                                {
+                                    InventoryHotbarUI.Instance.SelectSlot(0);
+                                }
+                                isoStrikeTarget = clickedMine;
+                                isoSwingTimer = 0f;
+                                isoStrikeDelivered = false;
+                            }
+                            else if (boundBase != null)
+                            {
+                                boundBase.ShowToast("Kazmak için madene biraz daha yaklaş!", new Color(1.00f, 0.78f, 0.28f));
+                            }
+                            return;
+                        }
+                        cur = cur.parent;
+                    }
+                }
+            }
+        }
+
+        private void EmitPickaxeSparksAt(Vector3 hitWorld, MiningStation mine)
+        {
+            if (miningSparksPs == null || mine == null) return;
+            bool goldAccent = (mine.Resource != null && mine.Resource.name.Contains("Sulfur"))
+                || mine.name.Contains("02")
+                || mine.name.Contains("Sulfur");
+            Color accentCol = goldAccent ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
+            Vector3 sparkUp = mine.transform.up;
+
+            for (int i = 0; i < 14; i++)
+            {
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = hitWorld + Random.insideUnitSphere * 0.28f,
+                    velocity = (Random.onUnitSphere + sparkUp * 0.9f).normalized * Random.Range(3.5f, 9.0f),
+                    startSize = Random.Range(0.26f, 0.54f),
+                    startLifetime = Random.Range(0.24f, 0.46f),
+                    startColor = (i % 2 == 0) ? accentCol : ColonyPalette.SparkOrange
+                };
+                miningSparksPs.Emit(ep, 1);
+            }
+        }
+
         public bool TriggerFirstPersonSwingNow()
         {
             if (cameraRig == null || !cameraRig.IsFirstPerson) return false;
@@ -818,6 +928,12 @@ namespace AstroCore.Characters
             EnsureFirstPersonPickaxeViewModel();
 
             // Sol tık / ekrana dokunma ile FPS kazma vuruşu ve kapı/silo etkileşimi (kamera sürüklemesi ile çakışmaz)
+            if (BackpackInventoryModalUI.Instance != null && BackpackInventoryModalUI.Instance.IsOpen)
+            {
+                fpPointerDownOutsideUi = false;
+                return;
+            }
+
             Pointer ptr = Pointer.current;
             if (ptr != null && Time.timeScale > 0f)
             {
@@ -829,10 +945,18 @@ namespace AstroCore.Characters
 
                     if (fpPointerDownOutsideUi && crosshair != null)
                     {
-                        if (crosshair.IsAimingGlassSilos && boundBase != null && boundBase.CarriedPlayerOre >= 0.5d)
+                        if (crosshair.IsAimingGlassSilos && boundBase != null)
                         {
-                            boundBase.DepositAllCarriedOreNow();
-                            crosshair.TriggerHitConfirmPulse();
+                            if (boundBase.CarriedPlayerOre >= 0.5d)
+                            {
+                                boundBase.DepositAllCarriedOreNow();
+                                crosshair.TriggerHitConfirmPulse();
+                            }
+                            else if (boundBase.StoredBaseOre >= 0.5d)
+                            {
+                                boundBase.SellAndProcessStoredSiloOre();
+                                crosshair.TriggerHitConfirmPulse();
+                            }
                             fpPointerDownOutsideUi = false;
                         }
                         else if (crosshair.IsAimingBaseDoor && boundBase != null)
@@ -847,16 +971,25 @@ namespace AstroCore.Characters
                         }
                         else if (crosshair.AimedMine != null)
                         {
-                            TriggerFirstPersonSwingNow();
+                            if (boundBase != null && boundBase.IsBackpackFull)
+                            {
+                                boundBase.PerformManualPickaxeHit(crosshair.AimedMine, 1f);
+                                fpPointerDownOutsideUi = false;
+                            }
+                            else
+                            {
+                                TriggerFirstPersonSwingNow();
+                            }
                         }
                     }
                 }
                 else if (ptr.press.isPressed && fpPointerDownOutsideUi)
                 {
-                    // Crosshair madendeyken basılı tutarak ardışık kazma vuruşu (sürükleme yoksa)
+                    // Crosshair madendeyken basılı tutarak ardışık kazma vuruşu (sürükleme yoksa ve çanta dolu değilse)
                     Vector2 cur = ptr.position.ReadValue();
                     bool smallMove = (cur - fpPointerDownPos).sqrMagnitude <= 400f;
-                    if (smallMove && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
+                    bool packHasRoom = boundBase == null || !boundBase.IsBackpackFull;
+                    if (smallMove && packHasRoom && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
                     {
                         TriggerFirstPersonSwingNow();
                     }
@@ -946,34 +1079,16 @@ namespace AstroCore.Characters
 
             Vector3 hitWorld = FirstPersonCrosshairUI.Instance.AimedHitPoint;
             if (boundBase == null) TryBindBaseEvents();
+            double added = 0d;
             if (boundBase != null)
             {
-                boundBase.PerformManualPickaxeHit(aimedMine, 1.25f);
+                added = boundBase.PerformManualPickaxeHit(aimedMine, 1.25f);
             }
 
-            FirstPersonCrosshairUI.Instance.TriggerHitConfirmPulse();
-
-            // Vuruş noktasında parlak kristal kıvılcımları fışkırt
-            if (miningSparksPs != null)
+            if (added > 0d)
             {
-                bool goldAccent = (aimedMine.Resource != null && aimedMine.Resource.name.Contains("Sulfur"))
-                    || aimedMine.name.Contains("02")
-                    || aimedMine.name.Contains("Sulfur");
-                Color accentCol = goldAccent ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
-                Vector3 sparkUp = aimedMine.transform.up;
-
-                for (int i = 0; i < 14; i++)
-                {
-                    var ep = new ParticleSystem.EmitParams
-                    {
-                        position = hitWorld + Random.insideUnitSphere * 0.28f,
-                        velocity = (Random.onUnitSphere + sparkUp * 0.9f).normalized * Random.Range(3.5f, 9.0f),
-                        startSize = Random.Range(0.26f, 0.54f),
-                        startLifetime = Random.Range(0.24f, 0.46f),
-                        startColor = (i % 2 == 0) ? accentCol : ColonyPalette.SparkOrange
-                    };
-                    miningSparksPs.Emit(ep, 1);
-                }
+                FirstPersonCrosshairUI.Instance.TriggerHitConfirmPulse();
+                EmitPickaxeSparksAt(hitWorld, aimedMine);
             }
         }
 

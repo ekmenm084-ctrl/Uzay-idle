@@ -166,6 +166,7 @@ namespace AstroCore.UI
             }
 
             double deposited = boundBase != null ? boundBase.TotalPlayerDepositedOre : 0d;
+            double soldCredits = boundBase != null ? boundBase.TotalPlayerSoldCredits : 0d;
             int hits = boundBase != null ? boundBase.TotalManualHits : 0;
             double credits = EconomyManager.Instance != null
                 ? EconomyManager.Instance.GetBalance(CurrencyType.GalacticCredits).ToDouble()
@@ -181,7 +182,7 @@ namespace AstroCore.UI
                     objectiveText.color = StepDoneCol;
                 }
             }
-            else if (deposited >= 5d)
+            else if (soldCredits >= 10d)
             {
                 CurrentStageStep = 4;
                 if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (4/4) · İLK OTOMASYON";
@@ -193,16 +194,26 @@ namespace AstroCore.UI
                     objectiveText.color = credits >= 100d ? StepDoneCol : StepActiveCol;
                 }
             }
-            else if (isFull)
+            else if (isFull || deposited >= 5d)
             {
                 CurrentStageStep = 3;
-                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (3/4) · 4 CAM SİLOYA BOŞALT";
+                if (stageHeaderText != null) stageHeaderText.text = "AŞAMA 1 (3/4) · ÜSSE GÖTÜR & SAT";
                 if (objectiveText != null)
                 {
                     bool inside = boundBase != null && boundBase.IsHeroInsideBase;
-                    objectiveText.text = inside
-                        ? "Karşındaki 4 Cam Siloya yaklaş veya Sol Tıkla boşalt!"
-                        : "Çanta doldu! Ana Üs kapısına gidip [E] ile içeri gir";
+                    double siloOre = boundBase != null ? boundBase.StoredBaseOre : 0d;
+                    if (!inside)
+                    {
+                        objectiveText.text = "Çanta doldu! Ana Üsse gir [E], siloya boşalt ve SAT";
+                    }
+                    else if (carried >= 0.5d)
+                    {
+                        objectiveText.text = "4 Cam Siloya yaklaş/tıkla boşalt, ardından SAT!";
+                    }
+                    else
+                    {
+                        objectiveText.text = $"Siloda {siloOre:0} cevher hazır! Siloya Sol Tıkla veya Çantadan SAT";
+                    }
                     objectiveText.color = PackFullCol;
                 }
             }

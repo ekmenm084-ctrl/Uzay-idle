@@ -196,10 +196,20 @@ namespace AstroCore.UI
             }
             else if (IsAimingGlassSilos)
             {
-                targetCol = hasCarriedOre ? DotInteractColor : DotMineColor;
-                prompt = hasCarriedOre
-                    ? $"4 Cam Silo  [Sol Tık: +{baseCtrl.CarriedPlayerOre:0} Cevher Boşalt]"
-                    : $"4 Cam Silo Deposu ({(baseCtrl != null ? baseCtrl.StoredBaseOre : 0d):0} Cevher)";
+                bool hasStoredSilo = baseCtrl != null && baseCtrl.StoredBaseOre >= 0.5d;
+                targetCol = (hasCarriedOre || hasStoredSilo) ? DotInteractColor : DotMineColor;
+                if (hasCarriedOre)
+                {
+                    prompt = $"4 Cam Silo  [Sol Tık: +{baseCtrl.CarriedPlayerOre:0} Cevher Boşalt]";
+                }
+                else if (hasStoredSilo)
+                {
+                    prompt = $"4 Cam Silo  [Sol Tık: {baseCtrl.StoredBaseOre:0} Cevheri SAT (+{baseCtrl.EstimatedSiloSellCredits:0} Kredi)]";
+                }
+                else
+                {
+                    prompt = "4 Cam Silo Deposu (Boş)";
+                }
             }
             else if (IsAimingBaseDoor)
             {

@@ -349,11 +349,11 @@ namespace AstroCore.UI
 
                 if (baseCtrl.CarriedPlayerOre >= 1d)
                 {
-                    SetSecondaryButton($">> ÇANTAYI DEPOLA\n(+{baseCtrl.CarriedPlayerOre:0} Cevher)", true);
+                    SetSecondaryButton($">> ÇANTAYI SİLOYA BOŞALT\n(+{baseCtrl.CarriedPlayerOre:0} Cevher)", true);
                 }
-                else if (baseCtrl.StoredBaseOre >= 5d)
+                else if (baseCtrl.StoredBaseOre >= 1d)
                 {
-                    SetSecondaryButton($">> SİLOYU İŞLE & SAT\n(+{(baseCtrl.StoredBaseOre * 14d):0} Kredi)", true);
+                    SetSecondaryButton($">> SİLOYU SAT & BAKİYEYE EKLE\n(+{baseCtrl.EstimatedSiloSellCredits:0} Kredi)", true);
                 }
                 else
                 {
@@ -505,7 +505,7 @@ namespace AstroCore.UI
                     baseCtrl.DepositAllCarriedOreNow();
                     RefreshCardUI();
                 }
-                else if (baseCtrl.StoredBaseOre >= 5d)
+                else if (baseCtrl.StoredBaseOre >= 1d)
                 {
                     baseCtrl.SellAndProcessStoredSiloOre();
                     RefreshCardUI();

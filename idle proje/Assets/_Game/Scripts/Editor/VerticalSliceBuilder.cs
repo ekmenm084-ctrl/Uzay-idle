@@ -652,6 +652,7 @@ namespace AstroCore.EditorTools
             BuildStage1ProgressionHUD(parent);
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
+            BuildBackpackInventoryUI(parent);
         }
 
         private static void BuildGalaxyMapPanel(Transform parent, GalaxyMapView view, List<PlanetConfigSO> planets, Dictionary<string, Sprite> sprites)
@@ -1957,6 +1958,199 @@ namespace AstroCore.EditorTools
 
             var progHud = panelGo.AddComponent<Stage1ProgressionHUD>();
             progHud.WireReferences(packTxt, fRt, fImg, stageHdr, objTxt, toastGo, tGroup, tLbl);
+        }
+
+        private static void BuildBackpackInventoryUI(Transform hudParent)
+        {
+            var ctrlGo = new GameObject("BackpackInventoryController");
+            ctrlGo.transform.SetParent(hudParent, false);
+            var ctrlRt = ctrlGo.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = Vector2.zero;
+            ctrlRt.anchorMax = Vector2.one;
+            ctrlRt.offsetMin = Vector2.zero;
+            ctrlRt.offsetMax = Vector2.zero;
+
+            var ui = ctrlGo.AddComponent<BackpackInventoryModalUI>();
+
+            // 1. Alt Envanter Barının Hemen Sağında "SIRT ÇANTASI [B]" Butonu
+            var btnGo = new GameObject("BackpackHudButton");
+            btnGo.transform.SetParent(ctrlGo.transform, false);
+            var bRt = btnGo.AddComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0.5f, 0f);
+            bRt.anchorMax = new Vector2(0.5f, 0f);
+            bRt.pivot = new Vector2(0.5f, 0f);
+            bRt.anchoredPosition = new Vector2(276f, 22f);
+            bRt.sizeDelta = new Vector2(124f, 106f);
+
+            var borderImg = btnGo.AddComponent<UnityEngine.UI.Image>();
+            borderImg.color = new Color(0.20f, 0.78f, 0.98f, 0.85f);
+            borderImg.raycastTarget = true;
+
+            var openBtn = btnGo.AddComponent<UnityEngine.UI.Button>();
+            openBtn.targetGraphic = borderImg;
+
+            var innerGo = new GameObject("Inner");
+            innerGo.transform.SetParent(btnGo.transform, false);
+            var inRt = innerGo.AddComponent<RectTransform>();
+            inRt.anchorMin = Vector2.zero;
+            inRt.anchorMax = Vector2.one;
+            inRt.offsetMin = new Vector2(3f, 3f);
+            inRt.offsetMax = new Vector2(-3f, -3f);
+            var inImg = innerGo.AddComponent<UnityEngine.UI.Image>();
+            inImg.color = new Color(0.04f, 0.10f, 0.20f, 0.94f);
+            inImg.raycastTarget = false;
+
+            TMP_Text btnTitle = CreateLabel(
+                "Title", innerGo.transform, "ÇANTA [B]",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -10f), new Vector2(-8f, 24f),
+                15, TextAlignmentOptions.Center);
+            btnTitle.fontStyle = FontStyles.Bold;
+            btnTitle.color = new Color(0.42f, 0.92f, 1.00f, 1f);
+
+            TMP_Text badgeTxt = CreateLabel(
+                "Badge", innerGo.transform, "0 / 40",
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -12f), new Vector2(-10f, -34f),
+                20, TextAlignmentOptions.Center);
+            badgeTxt.fontStyle = FontStyles.Bold;
+            badgeTxt.color = Color.white;
+
+            // 2. Tıklandığında Açılan Sırt Çantası Envanter Penceresi
+            var modalOverlay = new GameObject("BackpackModalOverlay");
+            modalOverlay.transform.SetParent(ctrlGo.transform, false);
+            var moRt = modalOverlay.AddComponent<RectTransform>();
+            moRt.anchorMin = Vector2.zero;
+            moRt.anchorMax = Vector2.one;
+            moRt.offsetMin = Vector2.zero;
+            moRt.offsetMax = Vector2.zero;
+            var moBg = modalOverlay.AddComponent<UnityEngine.UI.Image>();
+            moBg.color = new Color(0.02f, 0.05f, 0.10f, 0.62f);
+            moBg.raycastTarget = true;
+
+            var winGo = new GameObject("BackpackWindow");
+            winGo.transform.SetParent(modalOverlay.transform, false);
+            var wRt = winGo.AddComponent<RectTransform>();
+            wRt.anchorMin = new Vector2(0.5f, 0.5f);
+            wRt.anchorMax = new Vector2(0.5f, 0.5f);
+            wRt.pivot = new Vector2(0.5f, 0.5f);
+            wRt.anchoredPosition = Vector2.zero;
+            wRt.sizeDelta = new Vector2(680f, 440f);
+
+            var winBorder = winGo.AddComponent<UnityEngine.UI.Image>();
+            winBorder.color = new Color(0.22f, 0.86f, 1.00f, 0.90f);
+
+            var winBody = new GameObject("Body");
+            winBody.transform.SetParent(winGo.transform, false);
+            var wbRt = winBody.AddComponent<RectTransform>();
+            wbRt.anchorMin = Vector2.zero;
+            wbRt.anchorMax = Vector2.one;
+            wbRt.offsetMin = new Vector2(3f, 3f);
+            wbRt.offsetMax = new Vector2(-3f, -3f);
+            var wbImg = winBody.AddComponent<UnityEngine.UI.Image>();
+            wbImg.color = new Color(0.04f, 0.09f, 0.18f, 0.97f);
+
+            TMP_Text hdr = CreateLabel(
+                "ModalHeader", winBody.transform, "SIRT ÇANTASI ENVANTERİ",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(24f, -18f), new Vector2(-100f, 36f),
+                24, TextAlignmentOptions.Left);
+            hdr.fontStyle = FontStyles.Bold;
+            hdr.color = new Color(0.45f, 0.94f, 1.00f, 1f);
+
+            var closeGo = new GameObject("CloseButton");
+            closeGo.transform.SetParent(winBody.transform, false);
+            var cRt = closeGo.AddComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(1f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(1f, 1f);
+            cRt.anchoredPosition = new Vector2(-18f, -16f);
+            cRt.sizeDelta = new Vector2(42f, 42f);
+            var cImg = closeGo.AddComponent<UnityEngine.UI.Image>();
+            cImg.color = new Color(0.84f, 0.24f, 0.24f, 0.95f);
+            var closeBtn = closeGo.AddComponent<UnityEngine.UI.Button>();
+            closeBtn.targetGraphic = cImg;
+            TMP_Text cTxt = CreateLabel("X", closeGo.transform, "X", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 20, TextAlignmentOptions.Center);
+            cTxt.fontStyle = FontStyles.Bold;
+
+            TMP_Text capHeader = CreateLabel(
+                "CapacityHeader", winBody.transform, "ÇANTA KAPASİTESİ: 0 / 40 Cevher (%0)",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(24f, -66f), new Vector2(-48f, 26f),
+                17, TextAlignmentOptions.Left);
+            capHeader.fontStyle = FontStyles.Bold;
+
+            var capTrack = new GameObject("CapacityTrack");
+            capTrack.transform.SetParent(winBody.transform, false);
+            var ctRt = capTrack.AddComponent<RectTransform>();
+            ctRt.anchorMin = new Vector2(0f, 1f);
+            ctRt.anchorMax = new Vector2(1f, 1f);
+            ctRt.pivot = new Vector2(0.5f, 1f);
+            ctRt.anchoredPosition = new Vector2(0f, -96f);
+            ctRt.sizeDelta = new Vector2(-48f, 18f);
+            var ctImg = capTrack.AddComponent<UnityEngine.UI.Image>();
+            ctImg.color = new Color(0.08f, 0.16f, 0.28f, 1f);
+
+            var capFill = new GameObject("CapacityFill");
+            capFill.transform.SetParent(capTrack.transform, false);
+            var cfRt = capFill.AddComponent<RectTransform>();
+            cfRt.anchorMin = Vector2.zero;
+            cfRt.anchorMax = new Vector2(0f, 1f);
+            cfRt.offsetMin = new Vector2(2f, 2f);
+            cfRt.offsetMax = new Vector2(-2f, -2f);
+            var cfImg = capFill.AddComponent<UnityEngine.UI.Image>();
+            cfImg.color = new Color(0.22f, 0.88f, 1.00f, 1f);
+
+            TMP_Text copperRow = CreateInventoryItemRow(winBody.transform, "RowCopper", -134f, new Color(0.14f, 0.72f, 0.90f, 0.22f));
+            TMP_Text ironRow = CreateInventoryItemRow(winBody.transform, "RowIron", -194f, new Color(0.58f, 0.68f, 0.82f, 0.22f));
+            TMP_Text sulfurRow = CreateInventoryItemRow(winBody.transform, "RowSulfur", -254f, new Color(0.95f, 0.62f, 0.16f, 0.22f));
+
+            TMP_Text footerTxt = CreateLabel(
+                "SummaryFooter", winBody.transform, "Çanta Değeri: 0 Kredi  |  Üs 4 Cam Silo: 0 Cevher",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 84f), new Vector2(-48f, 28f),
+                17, TextAlignmentOptions.Center);
+            footerTxt.fontStyle = FontStyles.Bold;
+
+            var sellGo = new GameObject("SellAtBaseButton");
+            sellGo.transform.SetParent(winBody.transform, false);
+            var sRt = sellGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.5f, 0f);
+            sRt.anchorMax = new Vector2(0.5f, 0f);
+            sRt.pivot = new Vector2(0.5f, 0f);
+            sRt.anchoredPosition = new Vector2(0f, 20f);
+            sRt.sizeDelta = new Vector2(440f, 52f);
+            var sImg = sellGo.AddComponent<UnityEngine.UI.Image>();
+            sImg.color = new Color(0.14f, 0.68f, 0.42f, 0.96f);
+            var sellBtn = sellGo.AddComponent<UnityEngine.UI.Button>();
+            sellBtn.targetGraphic = sImg;
+            var scb = sellBtn.colors;
+            scb.disabledColor = new Color(0.18f, 0.24f, 0.34f, 0.85f);
+            sellBtn.colors = scb;
+            TMP_Text sellLbl = CreateLabel("SellLabel", sellGo.transform, "SATMAK İÇİN ANA ÜSSE GİR [E]", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-16f, -6f), 19, TextAlignmentOptions.Center);
+            sellLbl.fontStyle = FontStyles.Bold;
+
+            ui.WireReferences(openBtn, borderImg, badgeTxt, modalOverlay, closeBtn, capHeader, cfRt, cfImg, copperRow, ironRow, sulfurRow, footerTxt, sellBtn, sellLbl);
+        }
+
+        private static TMP_Text CreateInventoryItemRow(Transform parent, string name, float yOffset, Color tint)
+        {
+            var rowGo = new GameObject(name);
+            rowGo.transform.SetParent(parent, false);
+            var rt = rowGo.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, yOffset);
+            rt.sizeDelta = new Vector2(-48f, 48f);
+
+            var bg = rowGo.AddComponent<UnityEngine.UI.Image>();
+            bg.color = tint;
+            bg.raycastTarget = false;
+
+            TMP_Text txt = CreateLabel("Text", rowGo.transform, "", Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-28f, -6f), 18, TextAlignmentOptions.Left);
+            txt.fontStyle = FontStyles.Bold;
+            return txt;
         }
 
         private static Sprite CreateCircleDotSprite()

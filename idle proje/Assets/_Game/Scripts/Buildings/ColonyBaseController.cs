@@ -59,13 +59,16 @@ namespace AstroCore.Buildings
         private Vector2 pointerDownPos;
         private bool pointerOutsideUi;
 
-        private double carriedPlayerOre;
-        private double carriedOreCreditValue;
-        private double storedBaseOre = 0d;
+        private double carriedCopperOre;
+        private double carriedIronOre;
+        private double carriedSulfurOre;
+        private double storedCopperOre;
+        private double storedIronOre;
+        private double storedSulfurOre;
         private double totalPlayerDepositedOre = 0d;
+        private double totalPlayerSoldCredits = 0d;
         private int totalManualHits;
         private int siloStorageLevel = 1;
-        private float harvestTickTimer;
         private float depositTickTimer;
         private float conveyorPhase;
         private int siloCycleIndex;
@@ -75,16 +78,25 @@ namespace AstroCore.Buildings
         public bool IsHeroNearOutsideDoor { get; private set; }
         public MiningStation ActivePlayerMiningTarget => activePlayerMiningTarget;
         public float DoorOpenRatio => doorOpenRatio;
-        public double CarriedPlayerOre => carriedPlayerOre;
+        public double CarriedCopperOre => carriedCopperOre;
+        public double CarriedIronOre => carriedIronOre;
+        public double CarriedSulfurOre => carriedSulfurOre;
+        public double CarriedPlayerOre => carriedCopperOre + carriedIronOre + carriedSulfurOre;
         public double MaxPlayerCarryOre => 40d + (siloStorageLevel - 1) * 20d;
-        public bool IsBackpackFull => carriedPlayerOre >= MaxPlayerCarryOre - 0.01d;
-        public float BackpackFillRatio => Mathf.Clamp01((float)(carriedPlayerOre / Math.Max(1d, MaxPlayerCarryOre)));
-        public double StoredBaseOre => storedBaseOre;
+        public bool IsBackpackFull => CarriedPlayerOre >= MaxPlayerCarryOre - 0.01d;
+        public float BackpackFillRatio => Mathf.Clamp01((float)(CarriedPlayerOre / Math.Max(1d, MaxPlayerCarryOre)));
+        public double StoredCopperOre => storedCopperOre;
+        public double StoredIronOre => storedIronOre;
+        public double StoredSulfurOre => storedSulfurOre;
+        public double StoredBaseOre => storedCopperOre + storedIronOre + storedSulfurOre;
+        public double EstimatedBackpackSellCredits => Math.Round(carriedCopperOre * 8d + carriedIronOre * 13d + carriedSulfurOre * 20d);
+        public double EstimatedSiloSellCredits => Math.Round(storedCopperOre * 8d + storedIronOre * 13d + storedSulfurOre * 20d);
         public double TotalPlayerDepositedOre => totalPlayerDepositedOre;
+        public double TotalPlayerSoldCredits => totalPlayerSoldCredits;
         public int TotalManualHits => totalManualHits;
         public double MaxBaseSiloOre => 250d * Math.Pow(1.22d, siloStorageLevel - 1);
         public int SiloStorageLevel => siloStorageLevel;
-        public float SiloFillRatio => Mathf.Clamp01((float)(storedBaseOre / Math.Max(1d, MaxBaseSiloOre)));
+        public float SiloFillRatio => Mathf.Clamp01((float)(StoredBaseOre / Math.Max(1d, MaxBaseSiloOre)));
 
         public Vector3 OutsideDoorWorldPosition => doorwayOutsidePad != null
             ? doorwayOutsidePad.position
@@ -349,9 +361,9 @@ namespace AstroCore.Buildings
                 return;
             }
 
+            // Yalnızca yakındaki madeni bilgi amaçlı tespit et — mouse tıklanmadıkça ASLA otomatik kazım yapma!
             MiningStation foundMine = null;
-            bool isFirstPerson = cameraRig != null && cameraRig.IsFirstPerson;
-            if (!IsHeroInsideBase && !isFirstPerson && sceneMines != null)
+            if (!IsHeroInsideBase && sceneMines != null)
             {
                 float bestDist = float.MaxValue;
                 for (int i = 0; i < sceneMines.Length; i++)
@@ -370,21 +382,7 @@ namespace AstroCore.Buildings
 
             activePlayerMiningTarget = foundMine;
 
-            if (foundMine != null)
-            {
-                harvestTickTimer += dt;
-                if (harvestTickTimer >= 0.42f)
-                {
-                    harvestTickTimer = 0f;
-                    PerformManualPickaxeHit(foundMine, 1f);
-                }
-            }
-            else
-            {
-                harvestTickTimer = 0f;
-            }
-
-            if (IsHeroInsideBase && carriedPlayerOre > 0.05d)
+            if (IsHeroInsideBase && CarriedPlayerOre > 0.05d)
             {
                 Vector3 siloPos = siloClusterAnchor != null ? siloClusterAnchor.position : transform.TransformPoint(new Vector3(-0.25f, 0.2f, 0.85f));
                 Vector3 consPos = ConsoleWorldPosition;
@@ -397,7 +395,7 @@ namespace AstroCore.Buildings
                     if (depositTickTimer >= 0.16f)
                     {
                         depositTickTimer = 0f;
-                        DepositCarriedOreBatch(Math.Min(carriedPlayerOre, 12d));
+                        DepositCarriedOreBatch(Math.Min(CarriedPlayerOre, 12d));
                     }
                 }
             }
@@ -405,17 +403,27 @@ namespace AstroCore.Buildings
 
         public void ResetOres()
         {
-            carriedPlayerOre = 0d;
-            carriedOreCreditValue = 0d;
-            storedBaseOre = 0d;
+            carriedCopperOre = 0d;
+            carriedIronOre = 0d;
+            carriedSulfurOre = 0d;
+            storedCopperOre = 0d;
+            storedIronOre = 0d;
+            storedSulfurOre = 0d;
             totalPlayerDepositedOre = 0d;
+            totalPlayerSoldCredits = 0d;
             totalManualHits = 0;
             OnBaseStateChanged?.Invoke();
         }
 
+        public void ShowToast(string message, Color color)
+        {
+            OnGameplayToast?.Invoke(message, color);
+        }
+
         /// <summary>
-        /// Aşama 1 çekirdek döngüsü: Oyuncu elindeki kazmayla ham Bakır/Demir damarına vurur,
-        /// sırt çantası dolana kadar cevher toplar; çanta dolunca üssün içindeki 4 Cam Siloya boşaltır!
+        /// Yalnızca oyuncu mouse ile tıkladığında çağrılır:
+        /// Kazılan cevher DİREKT bakiyeye gelmez; sınır dolana kadar Sırt Çantası envanterine eklenir.
+        /// Bakiyeye geçmesi için üsse götürülüp satılması gerekir!
         /// </summary>
         public double PerformManualPickaxeHit(MiningStation targetMine, float powerMultiplier = 1f)
         {
@@ -423,7 +431,7 @@ namespace AstroCore.Buildings
 
             if (IsBackpackFull)
             {
-                OnGameplayToast?.Invoke("Sırt çantan DOLU! Üsse girip [E] 4 Cam Siloya boşalt!", new Color(1.00f, 0.74f, 0.22f));
+                OnGameplayToast?.Invoke($"ÇANTA DOLU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Daha fazla malzeme alamazsın — Üsse götürüp sat!", new Color(1.00f, 0.68f, 0.18f));
                 return 0d;
             }
 
@@ -434,49 +442,27 @@ namespace AstroCore.Buildings
                 rawYield += extra.ToDouble();
             }
 
-            double room = Math.Max(0d, MaxPlayerCarryOre - carriedPlayerOre);
-            double addedToPack = Math.Min(room, Math.Max(2.5d, rawYield));
+            double room = Math.Max(0d, MaxPlayerCarryOre - CarriedPlayerOre);
+            double addedToPack = Math.Min(room, Math.Max(3d, Math.Round(rawYield)));
             if (addedToPack <= 0.01d) return 0d;
 
-            double unitValue = targetMine.Resource != null ? targetMine.Resource.rawUnitValue : 6d;
-            carriedPlayerOre = Math.Min(MaxPlayerCarryOre, carriedPlayerOre + addedToPack);
-            carriedOreCreditValue += addedToPack * unitValue;
+            bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
+            bool isIron = !isSulfur && ((targetMine.Resource != null && targetMine.Resource.name.Contains("Iron")) || targetMine.name.Contains("02") || targetMine.name.Contains("Iron"));
+
+            if (isSulfur) carriedSulfurOre += addedToPack;
+            else if (isIron) carriedIronOre += addedToPack;
+            else carriedCopperOre += addedToPack;
+
             totalManualHits++;
 
-            if (EconomyManager.Instance != null)
-            {
-                // Anlık küçük kazı getirisi (asıl büyük kredi 4 Cam Siloya boşaltınca ödenir!)
-                double instantCredit = Math.Max(2d, Math.Round(addedToPack * unitValue * 0.30d));
-                EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(instantCredit));
-
-                double shardReward = Math.Max(1d, Math.Floor(addedToPack * 0.35d));
-                EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
-
-                bool isSulfur = (targetMine.Resource != null && targetMine.Resource.name.Contains("Sulfur")) || targetMine.name.Contains("Sulfur");
-                bool isIron = (targetMine.Resource != null && targetMine.Resource.name.Contains("Iron")) || targetMine.name.Contains("02") || targetMine.name.Contains("Iron");
-                if (isIron || isSulfur)
-                {
-                    EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(1d));
-                }
-                if (isSulfur)
-                {
-                    EconomyManager.Instance.AddCurrency(CurrencyType.PlasmaFuel, new BigNumber(1d));
-                }
-            }
-
-            if (Planets.PlanetManager.Instance != null)
-            {
-                Planets.PlanetManager.Instance.RecordMinedProgress(addedToPack);
-            }
-
-            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : "Ham Cevher";
+            string resName = targetMine.Resource != null ? targetMine.Resource.displayName : (isSulfur ? "Sülfür Kristali" : (isIron ? "Demir Cevheri" : "Bakır Kristali"));
             if (IsBackpackFull)
             {
-                OnGameplayToast?.Invoke($"ÇANTA DOLDU ({carriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse girip 4 Cam Siloya boşalt!", new Color(1.00f, 0.80f, 0.24f));
+                OnGameplayToast?.Invoke($"ÇANTA DOLDU ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})! Üsse girip 4 Cam Siloya boşalt ve SAT!", new Color(1.00f, 0.78f, 0.22f));
             }
             else
             {
-                OnGameplayToast?.Invoke($"+{addedToPack:0} {resName}  (Çanta: {carriedPlayerOre:0}/{MaxPlayerCarryOre:0})", new Color(0.32f, 0.96f, 1.00f));
+                OnGameplayToast?.Invoke($"+{addedToPack:0} {resName} çantaya eklendi ({CarriedPlayerOre:0}/{MaxPlayerCarryOre:0})", new Color(0.32f, 0.96f, 1.00f));
             }
 
             OnPlayerHarvestedOre?.Invoke(targetMine, addedToPack);
@@ -486,26 +472,60 @@ namespace AstroCore.Buildings
 
         public int DepositAllCarriedOreNow()
         {
-            if (carriedPlayerOre <= 0.1d) return 0;
-            int deposited = Mathf.Max(1, Mathf.RoundToInt((float)carriedPlayerOre));
-            DepositCarriedOreBatch(carriedPlayerOre);
+            if (CarriedPlayerOre <= 0.1d) return 0;
+            int deposited = Mathf.Max(1, Mathf.RoundToInt((float)CarriedPlayerOre));
+            DepositCarriedOreBatch(CarriedPlayerOre);
             return deposited;
+        }
+
+        public int DepositAndSellAllAtBase()
+        {
+            if (!IsHeroInsideBase) return 0;
+            if (CarriedPlayerOre >= 0.1d)
+            {
+                DepositAllCarriedOreNow();
+            }
+            return SellAndProcessStoredSiloOre();
         }
 
         public int SellAndProcessStoredSiloOre()
         {
-            if (storedBaseOre < 1d || EconomyManager.Instance == null) return 0;
-            double amount = storedBaseOre;
-            storedBaseOre = 0d;
+            double totalOre = StoredBaseOre;
+            if (totalOre < 0.5d || EconomyManager.Instance == null) return 0;
 
-            BigNumber creditReward = new BigNumber(Math.Round(amount * 14d));
-            EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, creditReward);
-            if (amount >= 15d)
+            double copper = storedCopperOre;
+            double iron = storedIronOre;
+            double sulfur = storedSulfurOre;
+
+            storedCopperOre = 0d;
+            storedIronOre = 0d;
+            storedSulfurOre = 0d;
+
+            double creditValue = Math.Max(8d, Math.Round(copper * 8d + iron * 13d + sulfur * 20d));
+            double shardReward = Math.Max(1d, Math.Floor(totalOre * 0.30d));
+            double goldReward = Math.Floor((iron + sulfur) * 0.25d);
+            double fuelReward = Math.Floor(sulfur * 0.35d);
+
+            EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditValue));
+            EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(shardReward));
+            if (goldReward >= 1d)
             {
-                EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(Math.Max(1d, Math.Floor(amount / 15d))));
+                EconomyManager.Instance.AddCurrency(CurrencyType.GoldIngots, new BigNumber(goldReward));
             }
+            if (fuelReward >= 1d)
+            {
+                EconomyManager.Instance.AddCurrency(CurrencyType.PlasmaFuel, new BigNumber(fuelReward));
+            }
+
+            if (Planets.PlanetManager.Instance != null)
+            {
+                Planets.PlanetManager.Instance.RecordMinedProgress(totalOre);
+            }
+
+            totalPlayerSoldCredits += creditValue;
+            OnGameplayToast?.Invoke($"SATILDI! +{creditValue:0} Kredi ve +{shardReward:0} Kristal bakiyene eklendi!", new Color(0.26f, 1.00f, 0.62f));
             OnBaseStateChanged?.Invoke();
-            return Mathf.RoundToInt((float)amount);
+            return Mathf.RoundToInt((float)totalOre);
         }
 
         public (int count, BigNumber cost, bool canAfford) GetSiloUpgradeQuote(int requestedCount)
@@ -542,21 +562,35 @@ namespace AstroCore.Buildings
 
         private void DepositCarriedOreBatch(double amount)
         {
-            if (amount <= 0d || carriedPlayerOre <= 0d) return;
+            double curTotal = CarriedPlayerOre;
+            if (amount <= 0d || curTotal <= 0d) return;
 
-            double actualAmount = Math.Min(carriedPlayerOre, amount);
-            double fraction = carriedPlayerOre > 0.001d ? Mathf.Clamp01((float)(actualAmount / carriedPlayerOre)) : 1f;
-            double valuePortion = carriedOreCreditValue * fraction;
-
-            carriedPlayerOre = Math.Max(0d, carriedPlayerOre - actualAmount);
-            carriedOreCreditValue = Math.Max(0d, carriedOreCreditValue - valuePortion);
-            if (carriedPlayerOre < 0.05d)
+            double siloRoom = Math.Max(0d, MaxBaseSiloOre - StoredBaseOre);
+            double actualAmount = Math.Min(siloRoom, Math.Min(curTotal, amount));
+            if (actualAmount <= 0.01d)
             {
-                carriedPlayerOre = 0d;
-                carriedOreCreditValue = 0d;
+                OnGameplayToast?.Invoke("4 Cam Silo Deposu DOLU! Önce silodaki cevherleri SAT!", new Color(1.00f, 0.68f, 0.18f));
+                return;
             }
 
-            storedBaseOre = Math.Min(MaxBaseSiloOre, storedBaseOre + actualAmount);
+            double fraction = Mathf.Clamp01((float)(actualAmount / curTotal));
+            double movedCopper = carriedCopperOre * fraction;
+            double movedIron = carriedIronOre * fraction;
+            double movedSulfur = carriedSulfurOre * fraction;
+
+            carriedCopperOre = Math.Max(0d, carriedCopperOre - movedCopper);
+            carriedIronOre = Math.Max(0d, carriedIronOre - movedIron);
+            carriedSulfurOre = Math.Max(0d, carriedSulfurOre - movedSulfur);
+            if (CarriedPlayerOre < 0.05d)
+            {
+                carriedCopperOre = 0d;
+                carriedIronOre = 0d;
+                carriedSulfurOre = 0d;
+            }
+
+            storedCopperOre += movedCopper;
+            storedIronOre += movedIron;
+            storedSulfurOre += movedSulfur;
             totalPlayerDepositedOre += actualAmount;
 
             Transform targetSilo = siloClusterAnchor;
@@ -567,19 +601,10 @@ namespace AstroCore.Buildings
                 if (candidate != null) targetSilo = candidate;
             }
 
-            double creditEarned = Math.Max(12d, Math.Round(Math.Max(valuePortion, actualAmount * 6d) * 1.15d));
-            if (EconomyManager.Instance != null)
+            // Cevherler 4 Cam Siloya depolanır; satıldığında bakiyeye eklenir!
+            if (CarriedPlayerOre <= 0.05d)
             {
-                EconomyManager.Instance.AddCurrency(CurrencyType.GalacticCredits, new BigNumber(creditEarned));
-                if (actualAmount >= 8d)
-                {
-                    EconomyManager.Instance.AddCurrency(CurrencyType.CrystalShards, new BigNumber(Math.Max(1d, Math.Floor(actualAmount * 0.25d))));
-                }
-            }
-
-            if (carriedPlayerOre <= 0.05d)
-            {
-                OnGameplayToast?.Invoke($"4 Cam Siloya Boşaltıldı! +{creditEarned:0} Kredi (Toplam Depo: {storedBaseOre:0})", new Color(0.26f, 1.00f, 0.62f));
+                OnGameplayToast?.Invoke($"4 Cam Siloya Boşaltıldı ({StoredBaseOre:0} Cevher)! Satmak için Siloya Sol Tıkla veya Çanta -> SAT", new Color(0.36f, 0.96f, 1.00f));
             }
 
             OnPlayerDepositedOre?.Invoke(targetSilo, actualAmount);
@@ -588,7 +613,12 @@ namespace AstroCore.Buildings
 
         private void OnDroneOreDelivered(OreDeliveredEvent evt)
         {
-            storedBaseOre = Math.Min(MaxBaseSiloOre, storedBaseOre + Math.Max(1d, evt.Amount.ToDouble() * 0.65d));
+            double added = Math.Max(1d, evt.Amount.ToDouble() * 0.65d);
+            double room = Math.Max(0d, MaxBaseSiloOre - StoredBaseOre);
+            if (room > 0.01d)
+            {
+                storedCopperOre += Math.Min(room, added);
+            }
             OnBaseStateChanged?.Invoke();
         }
 
