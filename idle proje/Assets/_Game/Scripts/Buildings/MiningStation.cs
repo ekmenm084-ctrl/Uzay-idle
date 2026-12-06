@@ -45,7 +45,21 @@ namespace AstroCore.Buildings
         public int Level => level;
         public bool IsUnlocked => isUnlocked;
         public bool HasAutomatedRig => hasAutomatedRig;
-        public BigNumber RigBuildCost => new BigNumber(System.Math.Max(25d, rigBuildCostCredits));
+        public BigNumber RigBuildCost
+        {
+            get
+            {
+                double cost = rigBuildCostCredits;
+                if (cost <= 100d)
+                {
+                    string n = resourceDefinition != null ? resourceDefinition.name : gameObject.name;
+                    if (n.Contains("Sulfur") || gameObject.name.Contains("Sulfur")) cost = 280d;
+                    else if (n.Contains("Iron") || gameObject.name.Contains("Iron") || gameObject.name.Contains("02")) cost = 180d;
+                    else cost = 100d;
+                }
+                return new BigNumber(System.Math.Max(25d, cost));
+            }
+        }
         public BigNumber StoredOre => storedOre;
         public bool IsOvercharged => overchargeRemaining > 0.01f;
         public float OverchargeRemainingSeconds => overchargeRemaining;

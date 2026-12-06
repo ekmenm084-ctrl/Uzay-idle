@@ -1545,87 +1545,110 @@ namespace AstroCore.EditorTools
             ctrlRt.offsetMax = Vector2.zero;
             var sheetView = controllerGo.AddComponent<BuildingInteractionSheetView>();
 
+            Sprite rounded14 = CreateRoundedRectSprite("Hud_ModernCard_R14", 14);
+            Sprite rounded10 = CreateRoundedRectSprite("Hud_ModernBtn_R10", 10);
+            Sprite rounded6  = CreateRoundedRectSprite("Hud_ModernPill_R6", 6);
+
+            // 2. Referans Görselle Birebir Modern Koyu Kart (İnce Çelik-Mavi Kontur + Mat Lacivert Zemin)
             var cardGo = new GameObject("BuildingInspectorCard");
             cardGo.transform.SetParent(controllerGo.transform, false);
             var cRt = cardGo.AddComponent<RectTransform>();
             cRt.anchorMin = new Vector2(0.5f, 0f);
             cRt.anchorMax = new Vector2(0.5f, 0f);
             cRt.pivot = new Vector2(0.5f, 0f);
-            cRt.anchoredPosition = new Vector2(40f, 140f);
-            cRt.sizeDelta = new Vector2(720f, 210f);
+            cRt.anchoredPosition = new Vector2(0f, 142f);
+            cRt.sizeDelta = new Vector2(760f, 258f);
 
-            var cardBg = cardGo.AddComponent<UnityEngine.UI.Image>();
-            cardBg.sprite = GetSprite(sprites, "Hud_Building_Sheet_Exact");
-            cardBg.preserveAspect = false;
-            cardBg.color = Color.white;
-            cardBg.raycastTarget = true;
+            var cardOutline = cardGo.AddComponent<UnityEngine.UI.Image>();
+            cardOutline.sprite = rounded14;
+            cardOutline.type = UnityEngine.UI.Image.Type.Sliced;
+            cardOutline.color = new Color(0.20f, 0.38f, 0.48f, 0.96f); // Zarif çelik-mavi 2px çerçeve
+            cardOutline.raycastTarget = true;
+
+            var cardInner = new GameObject("CardInnerFill");
+            cardInner.transform.SetParent(cardGo.transform, false);
+            var ciRt = cardInner.AddComponent<RectTransform>();
+            ciRt.anchorMin = Vector2.zero;
+            ciRt.anchorMax = Vector2.one;
+            ciRt.offsetMin = new Vector2(2f, 2f);
+            ciRt.offsetMax = new Vector2(-2f, -2f);
+            var cardBg = cardInner.AddComponent<UnityEngine.UI.Image>();
+            cardBg.sprite = rounded14;
+            cardBg.type = UnityEngine.UI.Image.Type.Sliced;
+            cardBg.color = new Color(0.055f, 0.088f, 0.128f, 0.96f); // Mat koyu antrasit-lacivert zemin
+            cardBg.raycastTarget = false;
 
             TMP_Text titleTxt = CreateLabel(
-                "TitleText", cardGo.transform, "BAKIR MADENİ · LV.1",
+                "TitleText", cardGo.transform, "DEMİR CEVHERİ - HAM DAMAR",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
-                new Vector2(26f, -14f), new Vector2(-260f, 32f),
-                23, TextAlignmentOptions.Left);
+                new Vector2(28f, -20f), new Vector2(-240f, 36f),
+                27, TextAlignmentOptions.Left);
             titleTxt.fontStyle = FontStyles.Bold;
-            titleTxt.color = new Color(0.45f, 0.94f, 1.00f, 1f);
+            titleTxt.color = new Color(0.97f, 0.98f, 1.00f, 1f);
 
-            // Sağ Üst x1 / x10 / MAX mod butonları + Kapatma (X)
-            var b1 = CreateModePill("Buy1Btn", cardGo.transform, new Vector2(-196f, -15f), "x1", out var b1Img);
-            var b10 = CreateModePill("Buy10Btn", cardGo.transform, new Vector2(-138f, -15f), "x10", out var b10Img);
-            var bMax = CreateModePill("BuyMaxBtn", cardGo.transform, new Vector2(-76f, -15f), "MAX", out var bMaxImg);
-            var closeBtn = CreateModePill("CloseSheetBtn", cardGo.transform, new Vector2(-22f, -15f), "X", out var closeImg, width: 38f);
-            closeImg.color = new Color(0.75f, 0.22f, 0.24f, 0.92f);
+            // Sağ Üst x1 / x10 / MAX mod butonları (Ham damarda otomatik gizlenir, otomasyon kurulunca görünür!) + Temiz Mercan Kırmızı X
+            var b1 = CreateModernModePill("Buy1Btn", cardGo.transform, new Vector2(-212f, -20f), "x1", rounded6, out var b1Img, width: 48f, height: 34f);
+            var b10 = CreateModernModePill("Buy10Btn", cardGo.transform, new Vector2(-158f, -20f), "x10", rounded6, out var b10Img, width: 52f, height: 34f);
+            var bMax = CreateModernModePill("BuyMaxBtn", cardGo.transform, new Vector2(-98f, -20f), "MAX", rounded6, out var bMaxImg, width: 58f, height: 34f);
+            var closeBtn = CreateModernModePill("CloseSheetBtn", cardGo.transform, new Vector2(-24f, -18f), "X", rounded6, out var closeImg, width: 40f, height: 40f);
+            closeImg.color = new Color(0.68f, 0.29f, 0.30f, 1f); // Referans mat mercan-kırmızı X butonu
 
             TMP_Text statsTxt = CreateLabel(
-                "StatsText", cardGo.transform, "Kazım Hızı: 2.5/sn | Depo: 0 / 25",
+                "StatsText", cardGo.transform, "Durum: <color=#D9A754>Elle Kazım (Kazma ile Vur)</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -49f), new Vector2(-52f, 28f),
+                new Vector2(0f, -64f), new Vector2(-56f, 28f),
                 19, TextAlignmentOptions.Left);
+            statsTxt.color = new Color(0.88f, 0.92f, 0.96f, 1f);
 
-            // Milestone (Lv.10 / 25 / 50 -> x2) İlerleme Çubuğu
+            // Bilgi Bandı / İlerleme Çubuğu (Koyu antrasit-siyah ferah şerit)
             var mileTrack = new GameObject("MilestoneBarTrack");
             mileTrack.transform.SetParent(cardGo.transform, false);
             var mtRt = mileTrack.AddComponent<RectTransform>();
             mtRt.anchorMin = new Vector2(0f, 1f);
             mtRt.anchorMax = new Vector2(1f, 1f);
             mtRt.pivot = new Vector2(0.5f, 1f);
-            mtRt.anchoredPosition = new Vector2(0f, -80f);
-            mtRt.sizeDelta = new Vector2(-52f, 22f);
+            mtRt.anchoredPosition = new Vector2(0f, -104f);
+            mtRt.sizeDelta = new Vector2(-56f, 34f);
             var mtImg = mileTrack.AddComponent<UnityEngine.UI.Image>();
-            mtImg.sprite = GetSprite(sprites, "Hud_Planet_ProgTrack_Exact");
-            mtImg.type = mtImg.sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-            mtImg.color = Color.white;
+            mtImg.sprite = rounded6;
+            mtImg.type = UnityEngine.UI.Image.Type.Sliced;
+            mtImg.color = new Color(0.028f, 0.052f, 0.082f, 0.98f);
 
             var mileFill = new GameObject("MilestoneFill");
             mileFill.transform.SetParent(mileTrack.transform, false);
             var mfRt = mileFill.AddComponent<RectTransform>();
             mfRt.anchorMin = Vector2.zero;
-            mfRt.anchorMax = new Vector2(0.2f, 1f);
+            mfRt.anchorMax = new Vector2(0f, 1f);
             mfRt.offsetMin = new Vector2(2f, 2f);
             mfRt.offsetMax = new Vector2(-2f, -2f);
             var mfImg = mileFill.AddComponent<UnityEngine.UI.Image>();
-            mfImg.sprite = GetSprite(sprites, "Hud_Planet_ProgFill_Exact");
-            mfImg.type = mfImg.sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-            mfImg.color = Color.white;
+            mfImg.sprite = rounded6;
+            mfImg.type = UnityEngine.UI.Image.Type.Sliced;
+            mfImg.color = new Color(0.14f, 0.56f, 0.72f, 0.85f);
 
             TMP_Text mileLbl = CreateLabel(
-                "MilestoneLabel", mileTrack.transform, "Sonraki x2 Hız Eşiği: Lv.1 / 10",
+                "MilestoneLabel", mileTrack.transform, "Otomatik Kazıcı kurulduğunda bu maden kendi kendine üretim yapmaya başlar.",
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                Vector2.zero, Vector2.zero,
-                15, TextAlignmentOptions.Center);
-            mileLbl.fontStyle = FontStyles.Bold;
+                Vector2.zero, new Vector2(-20f, 0f),
+                16, TextAlignmentOptions.Center);
+            mileLbl.color = new Color(0.92f, 0.95f, 0.98f, 0.96f);
 
-            // Alt 2 Aksiyon Butonu (Sol: Seviye Yükselt, Sağ: 2x Hızlandır / Hangar / Kalkış)
-            var primBtn = CreateSheetActionButton(
+            // Alt 2 Modern Temiz Aksiyon Butonu (Sol: Zümrüt Yeşil, Sağ: Zengin Kehribar-Turuncu)
+            var primBtn = CreateModernSheetButton(
                 "PrimaryUpgradeBtn", cardGo.transform,
-                new Vector2(26f, 16f), new Vector2(0f, 0f), new Vector2(324f, 74f),
-                GetSprite(sprites, "Hud_Btn_ActionGreen"),
-                "▲ YÜKSELT (+1)\n25 Kredi", out TMP_Text primLbl);
+                new Vector2(28f, 22f), new Vector2(0f, 0f), new Vector2(340f, 82f),
+                rounded10,
+                new Color(0.11f, 0.48f, 0.26f, 1f),
+                new Color(0.10f, 0.24f, 0.18f, 0.88f),
+                "+ OTOMATİK KAZICI KUR\n100 Kredi", out TMP_Text primLbl);
 
-            var secBtn = CreateSheetActionButton(
+            var secBtn = CreateModernSheetButton(
                 "SecondaryActionBtn", cardGo.transform,
-                new Vector2(-26f, 16f), new Vector2(1f, 0f), new Vector2(324f, 74f),
-                GetSprite(sprites, "Hud_Btn_ActionAmber"),
-                ">> 2X HIZLANDIR\n(10 Saniye)", out TMP_Text secLbl);
+                new Vector2(-28f, 22f), new Vector2(1f, 0f), new Vector2(340f, 82f),
+                rounded10,
+                new Color(0.77f, 0.47f, 0.03f, 1f),
+                new Color(0.32f, 0.22f, 0.08f, 0.88f),
+                ">> 1. ŞAHIS KAZI\n(Crosshair Modu)", out TMP_Text secLbl);
 
             sheetView.WireReferences(
                 cardGo, titleTxt, statsTxt, mileLbl, mfRt, closeBtn,
@@ -1633,6 +1656,111 @@ namespace AstroCore.EditorTools
                 primBtn, primLbl, secBtn, secLbl);
 
             cardGo.SetActive(false);
+        }
+
+        private static UnityEngine.UI.Button CreateModernModePill(
+            string name, Transform parent, Vector2 topRightPos, string label,
+            Sprite roundedSprite, out UnityEngine.UI.Image bgImg, float width = 52f, float height = 34f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = topRightPos;
+            rt.sizeDelta = new Vector2(width, height);
+
+            bgImg = go.AddComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = roundedSprite;
+            bgImg.type = UnityEngine.UI.Image.Type.Sliced;
+            bgImg.color = new Color(0.10f, 0.20f, 0.34f, 0.94f);
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = bgImg;
+
+            TMP_Text lbl = CreateLabel("Text", go.transform, label, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, 17, TextAlignmentOptions.Center);
+            lbl.fontStyle = FontStyles.Bold;
+            lbl.color = Color.white;
+            return btn;
+        }
+
+        private static UnityEngine.UI.Button CreateModernSheetButton(
+            string name, Transform parent,
+            Vector2 anchoredPos, Vector2 anchorAndPivot, Vector2 size,
+            Sprite roundedSprite, Color normalColor, Color disabledColor,
+            string initialText, out TMP_Text label)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorAndPivot;
+            rt.anchorMax = anchorAndPivot;
+            rt.pivot = anchorAndPivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = roundedSprite;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            img.color = Color.white;
+
+            var btn = go.AddComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = normalColor;
+            cb.highlightedColor = normalColor * 1.12f;
+            cb.pressedColor = normalColor * 0.85f;
+            cb.selectedColor = normalColor;
+            cb.disabledColor = disabledColor;
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            label = CreateLabel("Label", go.transform, initialText, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-18f, -10f), 21, TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+            label.color = Color.white;
+            label.lineSpacing = 4f;
+            return btn;
+        }
+
+        private static Sprite CreateRoundedRectSprite(string assetName, int radiusPx)
+        {
+            string spPath = $"Assets/_Game/Art/UI/{assetName}.asset";
+            Sprite existing = AssetDatabase.LoadAssetAtPath<Sprite>(spPath);
+            if (existing != null) return existing;
+
+            const int sz = 64;
+            int r = Mathf.Clamp(radiusPx, 4, 24);
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                name = $"Tex_{assetName}",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[sz * sz];
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Max(r - x, x - (sz - 1 - r)));
+                    float dy = Mathf.Max(0f, Mathf.Max(r - y, y - (sz - 1 - r)));
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(r - dist + 0.5f);
+                    pixels[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+
+            AssetDatabase.CreateAsset(tex, $"Assets/_Game/Art/UI/Tex_{assetName}.asset");
+            int b = r + 2;
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+            sp.name = assetName;
+            AssetDatabase.CreateAsset(sp, spPath);
+            EditorUtility.SetDirty(tex);
+            EditorUtility.SetDirty(sp);
+            return sp;
         }
 
         private static void BuildBaseDoorPromptUI(Transform hudParent, Dictionary<string, Sprite> sprites)

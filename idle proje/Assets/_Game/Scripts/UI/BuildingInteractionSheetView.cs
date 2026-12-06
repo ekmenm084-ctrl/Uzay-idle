@@ -334,9 +334,20 @@ namespace AstroCore.UI
             return null;
         }
 
+        private void SetBuyModeButtonsVisible(bool visible)
+        {
+            if (buy1Button != null && buy1Button.gameObject.activeSelf != visible) buy1Button.gameObject.SetActive(visible);
+            if (buy10Button != null && buy10Button.gameObject.activeSelf != visible) buy10Button.gameObject.SetActive(visible);
+            if (buyMaxButton != null && buyMaxButton.gameObject.activeSelf != visible) buyMaxButton.gameObject.SetActive(visible);
+        }
+
         private void RefreshCardUI()
         {
             if (activeTarget == null) return;
+
+            bool showBuyModes = !(activeTarget is MiningStation rawMine && !rawMine.HasAutomatedRig)
+                                && !(activeTarget is DroneHub);
+            SetBuyModeButtonsVisible(showBuyModes);
 
             if (activeTarget is ColonyBaseController baseCtrl)
             {
@@ -365,8 +376,8 @@ namespace AstroCore.UI
                 string resName = mine.Resource != null ? mine.Resource.displayName : "Kristal Madeni";
                 if (!mine.HasAutomatedRig)
                 {
-                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  HAM DAMAR";
-                    if (statsText != null) statsText.text = "Durum: <color=#FFB84D>Elle Kazım (Kazma ile Vur)</color>   |   Otomasyon: <color=#94A3B8>Kurulmadı</color>";
+                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - HAM DAMAR";
+                    if (statsText != null) statsText.text = "Durum: <color=#D9A754>Elle Kazım (Kazma ile Vur)</color>  |  Otomasyon: <color=#8A99AA>Kurulmadı</color>";
 
                     if (milestoneLabel != null) milestoneLabel.text = "Otomatik Kazıcı kurulduğunda bu maden kendi kendine üretim yapmaya başlar.";
                     if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(0f, 1f);
@@ -377,8 +388,8 @@ namespace AstroCore.UI
                 }
                 else
                 {
-                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  LV.{mine.Level}";
-                    if (statsText != null) statsText.text = $"Otomatik Kazım: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>   |   Depo: <color=#FFE066>{mine.StoredOre.ToShortString()} / {mine.MaxCapacity.ToShortString()}</color>";
+                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()} - LV.{mine.Level}";
+                    if (statsText != null) statsText.text = $"Otomatik Kazım: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>  |  Depo: <color=#D9A754>{mine.StoredOre.ToShortString()} / {mine.MaxCapacity.ToShortString()}</color>";
 
                     UpdateMilestoneBar(mine.Level);
                     var q = mine.GetUpgradeQuote(buyMode);

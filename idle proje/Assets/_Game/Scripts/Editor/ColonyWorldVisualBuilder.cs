@@ -1163,6 +1163,15 @@ namespace AstroCore.EditorTools
             rigRoot.SetActive(false);
             mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform, rigRoot, startAutomated: false, buildCost: rigBuildCost);
 
+            var mineSo = new SerializedObject(mine);
+            mineSo.FindProperty("hasAutomatedRig").boolValue = false;
+            mineSo.FindProperty("rigBuildCostCredits").doubleValue = rigBuildCost;
+            mineSo.FindProperty("automatedRigVisualRoot").objectReferenceValue = rigRoot;
+            mineSo.FindProperty("drillHeadTransform").objectReferenceValue = drillHead.transform;
+            mineSo.FindProperty("drillArmTransform").objectReferenceValue = drillArm.transform;
+            mineSo.FindProperty("beaconGlowTransform").objectReferenceValue = beaconGlow.transform;
+            mineSo.ApplyModifiedPropertiesWithoutUndo();
+
             EnsureBoxCollider(mine.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(3.3f, 2.2f, 3.3f));
             EditorUtility.SetDirty(mine.gameObject);
         }
