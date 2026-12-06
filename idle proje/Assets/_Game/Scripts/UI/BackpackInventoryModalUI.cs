@@ -31,12 +31,18 @@ namespace AstroCore.UI
         [SerializeField] private TMP_Text sulfurRowText;
         [SerializeField] private TMP_Text summaryFooterText;
         [SerializeField] private Button sellAtBaseButton;
+        [SerializeField] private Image sellAtBaseBorderImage;
+        [SerializeField] private Image sellAtBaseFillImage;
         [SerializeField] private TMP_Text sellAtBaseLabel;
 
-        private static readonly Color BorderIdle = new Color(0.20f, 0.78f, 0.98f, 0.85f);
+        private static readonly Color BorderIdle = new Color(0.20f, 0.38f, 0.48f, 0.96f);
         private static readonly Color BorderFull = new Color(1.00f, 0.62f, 0.14f, 1.00f);
-        private static readonly Color FillNormal = new Color(0.22f, 0.88f, 1.00f, 1f);
-        private static readonly Color FillFull = new Color(1.00f, 0.54f, 0.16f, 1f);
+        private static readonly Color FillNormal = new Color(0.20f, 0.84f, 0.94f, 1f);
+        private static readonly Color FillFull = new Color(1.00f, 0.60f, 0.16f, 1f);
+        private static readonly Color SellBorderIdle = new Color(0.23f, 0.75f, 0.82f, 0.96f);
+        private static readonly Color SellFillIdle = new Color(0.02f, 0.165f, 0.20f, 0.96f);
+        private static readonly Color SellBorderActive = new Color(0.28f, 0.92f, 0.62f, 1.00f);
+        private static readonly Color SellFillActive = new Color(0.06f, 0.32f, 0.22f, 0.98f);
 
         public bool IsOpen => modalRoot != null && modalRoot.activeSelf;
 
@@ -73,7 +79,9 @@ namespace AstroCore.UI
             TMP_Text sulfurTxt,
             TMP_Text footerTxt,
             Button sellBtn,
-            TMP_Text sellLbl)
+            TMP_Text sellLbl,
+            Image sellBorder = null,
+            Image sellFill = null)
         {
             hudOpenButton = openBtn;
             hudButtonBorder = openBorder;
@@ -88,6 +96,8 @@ namespace AstroCore.UI
             sulfurRowText = sulfurTxt;
             summaryFooterText = footerTxt;
             sellAtBaseButton = sellBtn;
+            sellAtBaseBorderImage = sellBorder;
+            sellAtBaseFillImage = sellFill;
             sellAtBaseLabel = sellLbl;
             BindButtons();
             if (modalRoot != null) modalRoot.SetActive(false);
@@ -199,34 +209,40 @@ namespace AstroCore.UI
             if (capacityHeaderText != null)
             {
                 capacityHeaderText.text = isFull
-                    ? $"KAPASİTE DOLU: {carried:0} / {maxCarry:0} Cevher  (Daha fazla malzeme alınamaz!)"
-                    : $"ÇANTA KAPASİTESİ: {carried:0} / {maxCarry:0} Cevher  (%{Mathf.RoundToInt(ratio * 100f)})";
-                capacityHeaderText.color = isFull ? FillFull : new Color(0.86f, 0.96f, 1.00f, 1f);
+                    ? $"ÇANTA KAPASİTESİ: {carried:0} / {maxCarry:0} Cevher (%100 · DOLU!)"
+                    : $"ÇANTA KAPASİTESİ: {carried:0} / {maxCarry:0} Cevher (%{Mathf.RoundToInt(ratio * 100f)})";
+                capacityHeaderText.color = isFull ? FillFull : new Color(0.84f, 0.90f, 0.96f, 1f);
             }
 
             if (capacityFillRect != null) capacityFillRect.anchorMax = new Vector2(ratio, 1f);
             if (capacityFillImage != null) capacityFillImage.color = isFull ? FillFull : FillNormal;
 
             if (copperRowText != null)
-                copperRowText.text = $"BAKIR KRİSTALİ:   <color=#58F5FF>{copper:0} adet</color>    ·    Satış Değeri: <color=#FFE066>{System.Math.Round(copper * 8d):0} Kredi</color>";
+                copperRowText.text = $"<color=#CE926D>BAKIR KRİSTALİ: {copper:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#DFAA56>{System.Math.Round(copper * 8d):0} Kredi</color>";
             if (ironRowText != null)
-                ironRowText.text = $"DEMİR CEVHERİ:   <color=#C4D4E8>{iron:0} adet</color>    ·    Satış Değeri: <color=#FFE066>{System.Math.Round(iron * 13d):0} Kredi + Altın</color>";
+                ironRowText.text = $"<color=#8DA8C2>DEMİR CEVHERİ: {iron:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#F3DC6B>{System.Math.Round(iron * 13d):0} Kredi + Altın</color>";
             if (sulfurRowText != null)
-                sulfurRowText.text = $"SÜLFÜR KRİSTALİ: <color=#FFB84D>{sulfur:0} adet</color>    ·    Satış Değeri: <color=#FFE066>{System.Math.Round(sulfur * 20d):0} Kredi + Yakıt</color>";
+                sulfurRowText.text = $"<color=#F2CE42>SÜLFÜR KRİSTALİ: {sulfur:0} adet</color>  <color=#8EA0B5>·</color>  <color=#DCE6F2>Satış Değeri:</color> <color=#E8A938>{System.Math.Round(sulfur * 20d):0} Kredi + Yakıt</color>";
 
             if (summaryFooterText != null)
             {
-                summaryFooterText.text = $"Çanta Değeri: <color=#64FF9B>{packSellVal:0} Kredi</color>   |   Üs 4 Cam Silo: <color=#58F5FF>{siloOre:0} Cevher ({siloSellVal:0} Kredi)</color>";
+                summaryFooterText.text = $"Çanta Değeri: <color=#5DE28D>{packSellVal:0} Kredi</color>  <color=#7A8B9C>|</color>  Üs 4 Cam Silo: <color=#5DE28D>{siloOre:0} Cevher</color> <color=#47B5E8>({siloSellVal:0} Kredi)</color>";
             }
 
             double combinedSell = packSellVal + siloSellVal;
             bool canSellNow = insideBase && (carried >= 0.5d || siloOre >= 0.5d);
             if (sellAtBaseButton != null) sellAtBaseButton.interactable = canSellNow;
+            if (sellAtBaseBorderImage != null) sellAtBaseBorderImage.color = canSellNow ? SellBorderActive : SellBorderIdle;
+            if (sellAtBaseFillImage != null) sellAtBaseFillImage.color = canSellNow ? SellFillActive : SellFillIdle;
             if (sellAtBaseLabel != null)
             {
+                sellAtBaseLabel.color = canSellNow
+                    ? new Color(0.49f, 1.00f, 0.74f, 1f)
+                    : new Color(0.43f, 0.91f, 0.96f, 1f);
+
                 if (canSellNow)
                 {
-                    sellAtBaseLabel.text = $">> ÜSTE BOŞALT & SAT  (+{combinedSell:0} Kredi)";
+                    sellAtBaseLabel.text = $">> ÜSTE BOŞALT & SAT (+{combinedSell:0} Kredi)";
                 }
                 else if (insideBase)
                 {
@@ -234,7 +250,7 @@ namespace AstroCore.UI
                 }
                 else
                 {
-                    sellAtBaseLabel.text = "SATMAK İÇİN ANA ÜSSE GİR  [E]";
+                    sellAtBaseLabel.text = "SATMAK İÇİN ANA ÜSSE GİR [E]";
                 }
             }
         }
