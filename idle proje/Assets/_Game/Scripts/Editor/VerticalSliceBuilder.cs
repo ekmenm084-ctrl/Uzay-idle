@@ -649,6 +649,7 @@ namespace AstroCore.EditorTools
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildInventoryHotbarUI(parent, sprites);
             BuildFirstPersonCrosshairUI(parent);
+            BuildStage1ProgressionHUD(parent);
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
         }
@@ -1856,6 +1857,106 @@ namespace AstroCore.EditorTools
             promptTxt.gameObject.SetActive(false);
 
             crosshairUi.WireReferences(rootGo, dotRt, outlineImg, coreImg, promptTxt);
+        }
+
+        private static void BuildStage1ProgressionHUD(Transform hudParent)
+        {
+            var panelGo = new GameObject("Stage1ProgressionPanel");
+            panelGo.transform.SetParent(hudParent, false);
+            var pRt = panelGo.AddComponent<RectTransform>();
+            pRt.anchorMin = new Vector2(0f, 1f);
+            pRt.anchorMax = new Vector2(0f, 1f);
+            pRt.pivot = new Vector2(0f, 1f);
+            pRt.anchoredPosition = new Vector2(24f, -118f);
+            pRt.sizeDelta = new Vector2(410f, 114f);
+
+            var bgImg = panelGo.AddComponent<UnityEngine.UI.Image>();
+            bgImg.color = new Color(0.03f, 0.09f, 0.18f, 0.84f);
+            bgImg.raycastTarget = false;
+
+            var accent = new GameObject("LeftNeonStrip");
+            accent.transform.SetParent(panelGo.transform, false);
+            var aRt = accent.AddComponent<RectTransform>();
+            aRt.anchorMin = new Vector2(0f, 0f);
+            aRt.anchorMax = new Vector2(0f, 1f);
+            aRt.pivot = new Vector2(0f, 0.5f);
+            aRt.anchoredPosition = Vector2.zero;
+            aRt.sizeDelta = new Vector2(4f, 0f);
+            var aImg = accent.AddComponent<UnityEngine.UI.Image>();
+            aImg.color = new Color(0.22f, 0.90f, 1.00f, 0.95f);
+            aImg.raycastTarget = false;
+
+            TMP_Text packTxt = CreateLabel(
+                "BackpackLabel", panelGo.transform, "SIRT ÇANTASI: 0 / 40 Cevher",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(16f, -10f), new Vector2(-28f, 22f),
+                15, TextAlignmentOptions.Left);
+            packTxt.fontStyle = FontStyles.Bold;
+            packTxt.color = new Color(0.84f, 0.96f, 1.00f, 1f);
+
+            var trackGo = new GameObject("BackpackBarTrack");
+            trackGo.transform.SetParent(panelGo.transform, false);
+            var trRt = trackGo.AddComponent<RectTransform>();
+            trRt.anchorMin = new Vector2(0f, 1f);
+            trRt.anchorMax = new Vector2(1f, 1f);
+            trRt.pivot = new Vector2(0.5f, 1f);
+            trRt.anchoredPosition = new Vector2(2f, -36f);
+            trRt.sizeDelta = new Vector2(-32f, 12f);
+            var trImg = trackGo.AddComponent<UnityEngine.UI.Image>();
+            trImg.color = new Color(0.06f, 0.14f, 0.25f, 0.96f);
+            trImg.raycastTarget = false;
+
+            var fillGo = new GameObject("BackpackBarFill");
+            fillGo.transform.SetParent(trackGo.transform, false);
+            var fRt = fillGo.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = new Vector2(0f, 1f);
+            fRt.offsetMin = new Vector2(2f, 2f);
+            fRt.offsetMax = new Vector2(-2f, -2f);
+            var fImg = fillGo.AddComponent<UnityEngine.UI.Image>();
+            fImg.color = new Color(0.22f, 0.88f, 1.00f, 1f);
+            fImg.raycastTarget = false;
+
+            TMP_Text stageHdr = CreateLabel(
+                "StageHeader", panelGo.transform, "AŞAMA 1 (1/4) · MANUEL KEŞİF & İLK KAZI",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f),
+                new Vector2(16f, 34f), new Vector2(-28f, 20f),
+                13, TextAlignmentOptions.Left);
+            stageHdr.fontStyle = FontStyles.Bold;
+            stageHdr.color = new Color(0.42f, 0.88f, 1.00f, 0.95f);
+
+            TMP_Text objTxt = CreateLabel(
+                "ObjectiveText", panelGo.transform, "Bakır veya Demir damarına bakıp Sol Tık ile kazmayla vur",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f),
+                new Vector2(16f, 10f), new Vector2(-28f, 22f),
+                14, TextAlignmentOptions.Left);
+            objTxt.color = new Color(0.94f, 0.98f, 1.00f, 0.96f);
+
+            // Ekran ortası üstünde kısa geri bildirim bandı (Toast)
+            var toastGo = new GameObject("Stage1ToastBanner");
+            toastGo.transform.SetParent(hudParent, false);
+            var tRt = toastGo.AddComponent<RectTransform>();
+            tRt.anchorMin = new Vector2(0.5f, 1f);
+            tRt.anchorMax = new Vector2(0.5f, 1f);
+            tRt.pivot = new Vector2(0.5f, 1f);
+            tRt.anchoredPosition = new Vector2(0f, -124f);
+            tRt.sizeDelta = new Vector2(580f, 44f);
+
+            var tBg = toastGo.AddComponent<UnityEngine.UI.Image>();
+            tBg.color = new Color(0.03f, 0.08f, 0.16f, 0.88f);
+            tBg.raycastTarget = false;
+            var tGroup = toastGo.AddComponent<CanvasGroup>();
+            tGroup.blocksRaycasts = false;
+
+            TMP_Text tLbl = CreateLabel(
+                "ToastText", toastGo.transform, "",
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(-24f, -6f),
+                18, TextAlignmentOptions.Center);
+            tLbl.fontStyle = FontStyles.Bold;
+
+            var progHud = panelGo.AddComponent<Stage1ProgressionHUD>();
+            progHud.WireReferences(packTxt, fRt, fImg, stageHdr, objTxt, toastGo, tGroup, tLbl);
         }
 
         private static Sprite CreateCircleDotSprite()

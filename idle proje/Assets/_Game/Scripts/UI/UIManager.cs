@@ -38,6 +38,7 @@ namespace AstroCore.UI
 
         private bool _returnToPauseFromSettings;
         private bool _returnToPauseFromGalaxyMap;
+        private bool _hasAutoEnteredFpsOnPlay;
 
         public UIScreenType CurrentScreen { get; private set; }
         public UIScreenType PreviousScreen { get; private set; } = UIScreenType.MainMenu;
@@ -121,6 +122,15 @@ namespace AstroCore.UI
                 if (camRig != null && camRig.IsFirstPerson)
                 {
                     camRig.SetFirstPerson(false);
+                }
+            }
+            else if (screen == UIScreenType.GameplayHUD && !_hasAutoEnteredFpsOnPlay)
+            {
+                _hasAutoEnteredFpsOnPlay = true;
+                var camRig = FindAnyObjectByType<AstroCore.CameraInput.IsometricCameraRig>();
+                if (camRig != null && !camRig.IsFirstPerson)
+                {
+                    camRig.SetFirstPerson(true);
                 }
             }
 

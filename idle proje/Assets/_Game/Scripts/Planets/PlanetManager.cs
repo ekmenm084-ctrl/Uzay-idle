@@ -236,6 +236,15 @@ namespace AstroCore.Planets
             return list;
         }
 
+        public void ResetAllProgress()
+        {
+            progressMap.Clear();
+            activePlanetId = planets.Count > 0 && planets[0] != null ? planets[0].planetId : "DESERT-01";
+            InitializeProgressIfEmpty();
+            EventBus.Publish(new PlanetChangedEvent(activePlanetId, ActivePlanet != null ? ActivePlanet.displayName : activePlanetId));
+            EventBus.Publish(new PlanetProgressChangedEvent(activePlanetId, 0f, false));
+        }
+
         public void RestoreProgress(string savedActivePlanetId, List<PlanetRuntimeProgress> snapshot)
         {
             if (snapshot != null)

@@ -26,7 +26,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 2;
+        public int saveVersion = 3;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -70,7 +70,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
-        private const int CurrentSaveVersion = 2;
+        private const int CurrentSaveVersion = 3;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -302,6 +302,11 @@ namespace AstroCore.SaveSystem
             if (ColonyBaseController.Instance != null)
             {
                 ColonyBaseController.Instance.ResetOres();
+            }
+
+            if (PlanetManager.Instance != null)
+            {
+                PlanetManager.Instance.ResetAllProgress();
             }
 
             if (UpgradeManager.Instance != null)

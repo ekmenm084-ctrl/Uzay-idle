@@ -121,8 +121,9 @@ namespace AstroCore.EditorTools
 
             var spawnGo = new GameObject("ColonyHeroSpawnPoint");
             spawnGo.transform.SetParent(spawnParent, false);
-            spawnGo.transform.position = new Vector3(2.25f, 0.02f, -13.5f);
-            spawnGo.transform.rotation = Quaternion.Euler(0f, 155f, 0f);
+            spawnGo.transform.position = new Vector3(0.0f, 0.02f, -15.5f);
+            // Oyuna 1. Şahıs başlandığında (-Z yönü ön) doğrudan avludaki ham Bakır/Demir damarlarına baksın
+            spawnGo.transform.rotation = Quaternion.Euler(0f, 32f, 0f);
 
             var locomotion = spawnGo.AddComponent<ColonyHeroLocomotion>();
             locomotion.Configure(Object.FindAnyObjectByType<IsometricCameraRig>());

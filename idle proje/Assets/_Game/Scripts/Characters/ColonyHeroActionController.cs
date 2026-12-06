@@ -817,19 +817,38 @@ namespace AstroCore.Characters
 
             EnsureFirstPersonPickaxeViewModel();
 
-            // Sol tık / ekrana dokunma ile FPS kazma vuruşu (kamera sürüklemesi ile çakışmaz)
+            // Sol tık / ekrana dokunma ile FPS kazma vuruşu ve kapı/silo etkileşimi (kamera sürüklemesi ile çakışmaz)
             Pointer ptr = Pointer.current;
             if (ptr != null && Time.timeScale > 0f)
             {
+                var crosshair = FirstPersonCrosshairUI.Instance;
                 if (ptr.press.wasPressedThisFrame)
                 {
                     fpPointerDownOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
                     fpPointerDownPos = ptr.position.ReadValue();
 
-                    // Crosshair bir madenin üzerindeyse sol tık basıldığı an anında vur!
-                    if (fpPointerDownOutsideUi && FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null)
+                    if (fpPointerDownOutsideUi && crosshair != null)
                     {
-                        TriggerFirstPersonSwingNow();
+                        if (crosshair.IsAimingGlassSilos && boundBase != null && boundBase.CarriedPlayerOre >= 0.5d)
+                        {
+                            boundBase.DepositAllCarriedOreNow();
+                            crosshair.TriggerHitConfirmPulse();
+                            fpPointerDownOutsideUi = false;
+                        }
+                        else if (crosshair.IsAimingBaseDoor && boundBase != null)
+                        {
+                            boundBase.EnterBaseThroughDoor();
+                            fpPointerDownOutsideUi = false;
+                        }
+                        else if (crosshair.IsAimingExitDoor && boundBase != null)
+                        {
+                            boundBase.ExitBaseThroughDoor();
+                            fpPointerDownOutsideUi = false;
+                        }
+                        else if (crosshair.AimedMine != null)
+                        {
+                            TriggerFirstPersonSwingNow();
+                        }
                     }
                 }
                 else if (ptr.press.isPressed && fpPointerDownOutsideUi)
@@ -837,7 +856,7 @@ namespace AstroCore.Characters
                     // Crosshair madendeyken basılı tutarak ardışık kazma vuruşu (sürükleme yoksa)
                     Vector2 cur = ptr.position.ReadValue();
                     bool smallMove = (cur - fpPointerDownPos).sqrMagnitude <= 400f;
-                    if (smallMove && FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null && fpSwingCooldown <= 0f)
+                    if (smallMove && crosshair != null && crosshair.AimedMine != null && fpSwingCooldown <= 0f)
                     {
                         TriggerFirstPersonSwingNow();
                     }

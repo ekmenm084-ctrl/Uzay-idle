@@ -471,6 +471,8 @@ namespace AstroCore.EditorTools
             var siloClusterRoot = new GameObject("CentralGlassSilos");
             siloClusterRoot.transform.SetParent(interiorRoot.transform, false);
             siloClusterRoot.transform.localPosition = new Vector3(-0.32f, 0.18f, 0.88f);
+            // 1. Şahıs crosshair etkileşimi için temiz collider
+            EnsureBoxCollider(siloClusterRoot, new Vector3(0f, 1.15f, 0f), new Vector3(3.35f, 2.35f, 3.35f));
 
             MeshPart("SiloPadBase", meshes["BevelBox_Flat"], siloClusterRoot.transform, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(3.35f, 0.09f, 3.35f), m["SlateTrim"]);
             MeshPart("SiloPadRing", meshes["Torus_Outer"], siloClusterRoot.transform, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(1.02f, 0.6f, 1.02f), m["GlowCyan"]);

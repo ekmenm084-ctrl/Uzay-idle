@@ -8,7 +8,7 @@ namespace AstroCore.UI
 {
     /// <summary>
     /// 1. Şahıs (First-Person) kamera moduna geçildiğinde ekranın tam ortasında beliren
-    /// sade nokta Crosshair ve maden hedef algılayıcısı.
+    /// sade nokta Crosshair ve maden / kapı / 4 cam silo etkileşim hedef algılayıcısı.
     /// </summary>
     public sealed class FirstPersonCrosshairUI : MonoBehaviour
     {
@@ -24,13 +24,18 @@ namespace AstroCore.UI
 
         private static readonly Color DotIdleColor = new Color(1f, 1f, 1f, 0.92f);
         private static readonly Color DotMineColor = new Color(0.24f, 0.96f, 1.00f, 1.00f);
-        private static readonly Color DotHitColor = new Color(1.00f, 0.62f, 0.16f, 1.00f);
+        private static readonly Color DotInteractColor = new Color(0.26f, 1.00f, 0.62f, 1.00f);
+        private static readonly Color DotWarnColor = new Color(1.00f, 0.72f, 0.20f, 1.00f);
+        private static readonly Color DotHitColor = new Color(1.00f, 0.56f, 0.14f, 1.00f);
 
         private IsometricCameraRig cameraRig;
         private float hitPulseTimer;
 
         public MiningStation AimedMine { get; private set; }
         public Vector3 AimedHitPoint { get; private set; }
+        public bool IsAimingBaseDoor { get; private set; }
+        public bool IsAimingExitDoor { get; private set; }
+        public bool IsAimingGlassSilos { get; private set; }
         public bool IsCrosshairVisible => crosshairRoot != null && crosshairRoot.activeSelf;
 
         private void Awake()
@@ -81,7 +86,7 @@ namespace AstroCore.UI
 
             if (!shouldShow)
             {
-                AimedMine = null;
+                ClearAimState();
                 return;
             }
 
@@ -89,23 +94,63 @@ namespace AstroCore.UI
             UpdateDotFeedback(Time.deltaTime);
         }
 
-        private void UpdateAimRaycast()
+        private void ClearAimState()
         {
             AimedMine = null;
+            IsAimingBaseDoor = false;
+            IsAimingExitDoor = false;
+            IsAimingGlassSilos = false;
+        }
+
+        private void UpdateAimRaycast()
+        {
+            ClearAimState();
             Camera cam = cameraRig != null && cameraRig.TargetCamera != null ? cameraRig.TargetCamera : Camera.main;
             if (cam == null) return;
 
+            var baseCtrl = ColonyBaseController.Instance;
+            bool insideBase = baseCtrl != null && baseCtrl.IsHeroInsideBase;
+
             Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            if (Physics.Raycast(ray, out RaycastHit hit, reachDistance, ~0, QueryTriggerInteraction.Collide))
+            RaycastHit[] hits = Physics.RaycastAll(ray, reachDistance, ~0, QueryTriggerInteraction.Collide);
+            if (hits == null || hits.Length == 0) return;
+
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < hits.Length; i++)
             {
-                Transform cur = hit.transform;
+                Transform cur = hits[i].transform;
                 while (cur != null)
                 {
-                    if (cur.TryGetComponent<MiningStation>(out var mine) && mine.IsUnlocked)
+                    if (insideBase)
                     {
-                        AimedMine = mine;
-                        AimedHitPoint = hit.point;
-                        break;
+                        if (cur.name == "CentralGlassSilos")
+                        {
+                            IsAimingGlassSilos = true;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
+                        if (cur.name == "InteriorExitPadTrigger" || cur.name == "FrontEnergyAirlockPortal")
+                        {
+                            IsAimingExitDoor = true;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (cur.name == "FrontEnergyAirlockPortal" || cur.name == "DoorEntryPadTrigger")
+                        {
+                            IsAimingBaseDoor = true;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
+                        if (cur.TryGetComponent<MiningStation>(out var mine) && mine.IsUnlocked)
+                        {
+                            AimedMine = mine;
+                            AimedHitPoint = hits[i].point;
+                            return;
+                        }
                     }
                     cur = cur.parent;
                 }
@@ -119,8 +164,12 @@ namespace AstroCore.UI
                 hitPulseTimer = Mathf.Max(0f, hitPulseTimer - dt * 6.5f);
             }
 
-            bool aimingMine = AimedMine != null;
-            float baseScale = aimingMine ? 1.32f : 1.0f;
+            var baseCtrl = ColonyBaseController.Instance;
+            bool backpackFull = baseCtrl != null && baseCtrl.IsBackpackFull;
+            bool hasCarriedOre = baseCtrl != null && baseCtrl.CarriedPlayerOre >= 0.5d;
+
+            bool hasInteractiveTarget = AimedMine != null || IsAimingBaseDoor || IsAimingExitDoor || IsAimingGlassSilos;
+            float baseScale = hasInteractiveTarget ? 1.34f : 1.0f;
             float pulseScale = baseScale + Mathf.Sin(hitPulseTimer * Mathf.PI) * 0.45f;
 
             if (dotContainer != null)
@@ -128,7 +177,45 @@ namespace AstroCore.UI
                 dotContainer.localScale = Vector3.Lerp(dotContainer.localScale, Vector3.one * pulseScale, 1f - Mathf.Exp(-18f * Mathf.Max(dt, 0.001f)));
             }
 
-            Color targetCol = hitPulseTimer > 0.1f ? DotHitColor : (aimingMine ? DotMineColor : DotIdleColor);
+            Color targetCol = DotIdleColor;
+            string prompt = null;
+
+            if (AimedMine != null)
+            {
+                string resName = AimedMine.Resource != null ? AimedMine.Resource.displayName : "Maden";
+                if (backpackFull)
+                {
+                    targetCol = DotWarnColor;
+                    prompt = $"ÇANTA DOLU ({baseCtrl.CarriedPlayerOre:0}/{baseCtrl.MaxPlayerCarryOre:0}) · Üsse Girip Silolara Boşalt!";
+                }
+                else
+                {
+                    targetCol = DotMineColor;
+                    prompt = $"{resName}  [Sol Tık: Kaz]";
+                }
+            }
+            else if (IsAimingGlassSilos)
+            {
+                targetCol = hasCarriedOre ? DotInteractColor : DotMineColor;
+                prompt = hasCarriedOre
+                    ? $"4 Cam Silo  [Sol Tık: +{baseCtrl.CarriedPlayerOre:0} Cevher Boşalt]"
+                    : $"4 Cam Silo Deposu ({(baseCtrl != null ? baseCtrl.StoredBaseOre : 0d):0} Cevher)";
+            }
+            else if (IsAimingBaseDoor)
+            {
+                targetCol = DotInteractColor;
+                prompt = hasCarriedOre
+                    ? "Ana Koloni Üssü  [Sol Tık / E: İçeri Gir & Silolara Boşalt]"
+                    : "Ana Koloni Üssü  [Sol Tık / E: İçeri Gir]";
+            }
+            else if (IsAimingExitDoor)
+            {
+                targetCol = DotWarnColor;
+                prompt = "Çıkış Kapısı  [Sol Tık / E: Dışarı Çık]";
+            }
+
+            if (hitPulseTimer > 0.1f) targetCol = DotHitColor;
+
             if (dotCoreImage != null)
             {
                 dotCoreImage.color = targetCol;
@@ -136,10 +223,9 @@ namespace AstroCore.UI
 
             if (targetPromptText != null)
             {
-                if (aimingMine)
+                if (!string.IsNullOrEmpty(prompt))
                 {
-                    string resName = AimedMine.Resource != null ? AimedMine.Resource.displayName : "Maden";
-                    targetPromptText.text = $"{resName}  [Sol Tık: Kaz]";
+                    targetPromptText.text = prompt;
                     if (!targetPromptText.gameObject.activeSelf) targetPromptText.gameObject.SetActive(true);
                 }
                 else if (targetPromptText.gameObject.activeSelf)

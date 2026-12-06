@@ -185,12 +185,6 @@ namespace AstroCore.CameraInput
 
                     if (!hasEnteredFirstPersonOnce && heroPos.y > -10f)
                     {
-                        Vector3 toBase = Vector3.ProjectOnPlane(-heroPos, fpsUp);
-                        if (toBase.sqrMagnitude > 0.25f && Vector3.Dot(worldFwd, toBase.normalized) < 0.1f)
-                        {
-                            worldFwd = toBase.normalized;
-                            firstPersonHeroRoot.rotation = Quaternion.LookRotation(-worldFwd, fpsUp);
-                        }
                         hasEnteredFirstPersonOnce = true;
                     }
                 }
@@ -241,6 +235,28 @@ namespace AstroCore.CameraInput
             Vector3 newUp = SphericalPlanetMath.GetSurfaceNormal(firstPersonHeroRoot.position);
             fpsFrameRotation = ParallelTransport(fpsFrameRotation, fpsUp, newUp);
             fpsUp = newUp;
+        }
+
+        /// <summary>
+        /// Kapıdan üsse girerken veya çıkarken 1. Şahıs kamerasını anında karakterin baktığı yöne hizalar.
+        /// </summary>
+        public void AlignFirstPersonToHeroForward(float pitchDegrees = 2f)
+        {
+            EnsureFirstPersonHeroRoot();
+            if (firstPersonHeroRoot == null) return;
+
+            SyncFirstPersonFrameToHero();
+            Vector3 worldFwd = Vector3.ProjectOnPlane(-firstPersonHeroRoot.forward, fpsUp);
+            if (worldFwd.sqrMagnitude > 1e-4f)
+            {
+                Vector3 localFwd = Quaternion.Inverse(fpsFrameRotation) * worldFwd.normalized;
+                fpYaw = Mathf.Atan2(localFwd.x, localFwd.z) * Mathf.Rad2Deg;
+            }
+            fpPitch = Mathf.Clamp(pitchDegrees, -35f, 40f);
+            if (isFirstPerson && targetCamera != null)
+            {
+                PositionFirstPersonCamera();
+            }
         }
 
         public void AddFirstPersonYaw(float deltaDegrees)
