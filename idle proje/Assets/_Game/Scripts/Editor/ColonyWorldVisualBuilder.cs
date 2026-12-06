@@ -388,14 +388,22 @@ namespace AstroCore.EditorTools
                 RebuildLaunchpadVisuals(launchpad, m, meshes);
             }
 
-            // 3. Otonom Dronları Resim 1 & 2'deki 4 Halkalı Beyaz-Turuncu Quadcopter Tasarımına Yükselt (Tam 5 Kat Büyütülmüş!)
+            // 3. Başlangıçta Otonom Dronelar Kaldırılır (Oyuncu ilerledikçe Hangar'dan drone üretebilir)
             DroneController[] drones = Object.FindObjectsByType<DroneController>();
             for (int i = 0; i < drones.Length; i++)
             {
-                drones[i].transform.localScale = Vector3.one * StructureScale;
-                UpgradeDroneToDuctedQuadcopter(drones[i], m, meshes);
-                drones[i].transform.position = BaseWorldOrigin + new Vector3(1.85f + (i == 0 ? -0.4f : 0.4f), 3.55f, 0.35f) * StructureScale;
-                EditorUtility.SetDirty(drones[i].gameObject);
+                if (drones[i] != null)
+                {
+                    Object.DestroyImmediate(drones[i].gameObject);
+                }
+            }
+            if (hub != null)
+            {
+                var hSo = new SerializedObject(hub);
+                SerializedProperty dronesProp = hSo.FindProperty("activeDrones");
+                if (dronesProp != null) dronesProp.arraySize = 0;
+                hSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(hub);
             }
         }
 
@@ -1148,7 +1156,10 @@ namespace AstroCore.EditorTools
             MeshPart("BeaconPole", meshes["BevelBox_Flat"], rigRoot.transform, new Vector3(0.36f, 1.38f, 0.34f), Vector3.zero, new Vector3(0.09f, 0.62f, 0.09f), m["SlateNavy"]);
             GameObject beaconGlow = Prim("BeaconGlow", PrimitiveType.Sphere, rigRoot.transform, new Vector3(0.36f, 1.72f, 0.34f), Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), crystalMat);
 
-            mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform);
+            // Başlangıçta hazır otomatik kazıcı kapalıdır; oyuncu yapı olarak kurduğunda açılır ve dönmeye başlar!
+            double rigBuildCost = oreVariant == 0 ? 100d : (oreVariant == 1 ? 180d : 280d);
+            rigRoot.SetActive(false);
+            mine.ConfigureVisualAnimators(drillHead.transform, drillArm.transform, beaconGlow.transform, rigRoot, startAutomated: false, buildCost: rigBuildCost);
 
             EnsureBoxCollider(mine.gameObject, new Vector3(0f, 1.0f, 0f), new Vector3(3.3f, 2.2f, 3.3f));
             EditorUtility.SetDirty(mine.gameObject);

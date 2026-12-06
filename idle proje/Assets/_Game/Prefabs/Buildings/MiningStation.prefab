@@ -57,6 +57,9 @@ MonoBehaviour:
   level: 1
   isUnlocked: 1
   veinDepletion: {fileID: 0}
+  hasAutomatedRig: 0
+  rigBuildCostCredits: 100
+  automatedRigVisualRoot: {fileID: 0}
   droneHoverPoint: {fileID: 0}
   drillHeadTransform: {fileID: 0}
   drillArmTransform: {fileID: 0}

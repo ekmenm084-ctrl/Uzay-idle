@@ -20,6 +20,11 @@ namespace AstroCore.Buildings
         [SerializeField] private bool isUnlocked = true;
         [SerializeField] private OreVeinDepletion veinDepletion;
 
+        [Header("Otomasyon Yapısı (Oyuncu Tarafından İnşa Edilir)")]
+        [SerializeField] private bool hasAutomatedRig;
+        [SerializeField] private double rigBuildCostCredits = 100d;
+        [SerializeField] private GameObject automatedRigVisualRoot;
+
         [Header("Drone Bağlantı Noktası ve Mekanik Animasyon")]
         [SerializeField] private Transform droneHoverPoint;
         [SerializeField] private Transform drillHeadTransform;
@@ -39,10 +44,12 @@ namespace AstroCore.Buildings
         public ResourceDefinitionSO Resource => resourceDefinition;
         public int Level => level;
         public bool IsUnlocked => isUnlocked;
+        public bool HasAutomatedRig => hasAutomatedRig;
+        public BigNumber RigBuildCost => new BigNumber(System.Math.Max(25d, rigBuildCostCredits));
         public BigNumber StoredOre => storedOre;
         public bool IsOvercharged => overchargeRemaining > 0.01f;
         public float OverchargeRemainingSeconds => overchargeRemaining;
-        public bool IsStorageFull => isUnlocked && storedOre >= MaxCapacity;
+        public bool IsStorageFull => isUnlocked && hasAutomatedRig && storedOre >= MaxCapacity;
 
         public BigNumber MaxCapacity => config != null ? config.GetCapacityAtLevel(level) : new BigNumber(25);
 
@@ -50,6 +57,7 @@ namespace AstroCore.Buildings
         {
             get
             {
+                if (!hasAutomatedRig) return 0d;
                 double baseRate = config != null ? config.GetRateAtLevel(level) : 2d;
                 double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
                 double boostMult = IsOvercharged ? 2.0d : 1.0d;
@@ -99,30 +107,108 @@ namespace AstroCore.Buildings
                 drillArmBaseLocalPos = drillArmTransform.localPosition;
                 drillArmBaseCaptured = true;
             }
+            SyncAutomatedRigVisual();
         }
 
-        public void ConfigureVisualAnimators(Transform drillHead, Transform drillArm, Transform beaconGlow)
+        public void ConfigureVisualAnimators(
+            Transform drillHead,
+            Transform drillArm,
+            Transform beaconGlow,
+            GameObject rigRoot = null,
+            bool startAutomated = false,
+            double buildCost = 100d)
         {
             drillHeadTransform = drillHead;
             drillArmTransform = drillArm;
             beaconGlowTransform = beaconGlow;
+            automatedRigVisualRoot = rigRoot;
+            hasAutomatedRig = startAutomated;
+            rigBuildCostCredits = System.Math.Max(25d, buildCost);
             if (drillArmTransform != null)
             {
                 drillArmBaseLocalPos = drillArmTransform.localPosition;
                 drillArmBaseCaptured = true;
+            }
+            SyncAutomatedRigVisual();
+        }
+
+        public bool CanAffordAutomatedRig()
+        {
+            return !hasAutomatedRig
+                && EconomyManager.Instance != null
+                && EconomyManager.Instance.CanAfford(CurrencyType.GalacticCredits, RigBuildCost);
+        }
+
+        public bool TryBuildAutomatedRig()
+        {
+            if (hasAutomatedRig || EconomyManager.Instance == null) return false;
+            if (!EconomyManager.Instance.TrySpend(CurrencyType.GalacticCredits, RigBuildCost)) return false;
+
+            hasAutomatedRig = true;
+            SyncAutomatedRigVisual();
+            TriggerPulse();
+            OnInventoryChanged?.Invoke(this);
+            return true;
+        }
+
+        public void SetAutomatedRigForRestore(bool built)
+        {
+            hasAutomatedRig = built;
+            if (!hasAutomatedRig)
+            {
+                storedOre = BigNumber.Zero;
+                fractionalAccumulator = 0d;
+            }
+            SyncAutomatedRigVisual();
+            OnInventoryChanged?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Oyuncunun elindeki kazmayla madene fiziksel vuruşu: maden sarsılır ve ham cevher koparılır.
+        /// </summary>
+        public double ManualPickaxeHit(float powerMultiplier = 1f)
+        {
+            TriggerPulse();
+            double speedMult = UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d;
+            double yield = System.Math.Max(2.0d, 3.0d * powerMultiplier * speedMult);
+            if (veinDepletion != null)
+            {
+                float veinMult = veinDepletion.ConsumeAndGetYieldMultiplier((float)yield);
+                if (veinMult > 0f && veinMult < 1f)
+                {
+                    yield = System.Math.Max(1.0d, yield * veinMult);
+                }
+            }
+            OnInventoryChanged?.Invoke(this);
+            return yield;
+        }
+
+        private void SyncAutomatedRigVisual()
+        {
+            if (automatedRigVisualRoot == null)
+            {
+                Transform found = transform.Find("ExcavatorRig");
+                if (found != null) automatedRigVisualRoot = found.gameObject;
+            }
+            if (automatedRigVisualRoot != null && automatedRigVisualRoot.activeSelf != hasAutomatedRig)
+            {
+                automatedRigVisualRoot.SetActive(hasAutomatedRig);
             }
         }
 
         private void Update()
         {
             UpdateScalePulse();
-            UpdateMechanicalRigAnimation();
+            if (hasAutomatedRig)
+            {
+                UpdateMechanicalRigAnimation();
+            }
             if (overchargeRemaining > 0f)
             {
                 overchargeRemaining = Mathf.Max(0f, overchargeRemaining - Time.deltaTime);
             }
 
-            if (!isUnlocked || config == null) return;
+            if (!isUnlocked || !hasAutomatedRig || config == null) return;
             if (veinDepletion != null && veinDepletion.IsDepleted) return;
 
             BigNumber cap = MaxCapacity;

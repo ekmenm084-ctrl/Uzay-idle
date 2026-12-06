@@ -25,7 +25,7 @@ namespace AstroCore.Economy
         public float MiningSpeedMultiplier => (1f + ((GetLevel(UpgradeCategory.MiningSpeed) - 1) * GetBonusPerLevel(UpgradeCategory.MiningSpeed, 0.25f))) * (IsSpeedBoostActive ? 2f : 1f);
         public float CargoCapacityMultiplier => 1f + ((GetLevel(UpgradeCategory.CargoCapacity) - 1) * GetBonusPerLevel(UpgradeCategory.CargoCapacity, 0.30f));
         public float FlightThrustersMultiplier => 1f + ((GetLevel(UpgradeCategory.FlightThrusters) - 1) * GetBonusPerLevel(UpgradeCategory.FlightThrusters, 0.20f));
-        public int ActiveDroneTargetCount => Mathf.Max(1, 1 + GetLevel(UpgradeCategory.DroneHangar));
+        public int ActiveDroneTargetCount => GetLevel(UpgradeCategory.DroneHangar);
 
         private void Awake()
         {
@@ -38,7 +38,7 @@ namespace AstroCore.Economy
 
             levels[UpgradeCategory.MiningSpeed] = 1;
             levels[UpgradeCategory.CargoCapacity] = 1;
-            levels[UpgradeCategory.DroneHangar] = 1;
+            levels[UpgradeCategory.DroneHangar] = 0; // Başlangıçta otonom drone yok; ilerledikçe açılır
             levels[UpgradeCategory.FlightThrusters] = 1;
         }
 
@@ -69,7 +69,8 @@ namespace AstroCore.Economy
 
         public int GetLevel(UpgradeCategory category)
         {
-            return levels.TryGetValue(category, out int lvl) ? lvl : 1;
+            if (levels.TryGetValue(category, out int lvl)) return lvl;
+            return category == UpgradeCategory.DroneHangar ? 0 : 1;
         }
 
         public UpgradeDefinitionSO GetDefinition(UpgradeCategory category)
@@ -139,7 +140,8 @@ namespace AstroCore.Economy
 
         public void SetLevelForRestore(UpgradeCategory category, int level)
         {
-            levels[category] = Mathf.Max(1, level);
+            int minLvl = category == UpgradeCategory.DroneHangar ? 0 : 1;
+            levels[category] = Mathf.Max(minLvl, level);
             EventBus.Publish(new UpgradePurchasedEvent(category, levels[category]));
         }
 

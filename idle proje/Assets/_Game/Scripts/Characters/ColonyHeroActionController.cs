@@ -5,6 +5,8 @@ using AstroCore.CameraInput;
 using AstroCore.Planets;
 using AstroCore.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.Pool;
 using UnityEngine.Rendering;
 
@@ -61,6 +63,15 @@ namespace AstroCore.Characters
 
         private GameObject cutterToolRoot;
         private Transform cutterMuzzle;
+        private GameObject fpPickaxeRoot;
+        private Transform fpPickaxeStrikePoint;
+        private float fpSwingTimer = -1f;
+        private float fpSwingCooldown;
+        private bool fpStrikeDeliveredThisSwing;
+        private bool fpPointerDownOutsideUi;
+        private Vector2 fpPointerDownPos;
+        private float fpIdlePhase;
+        private bool wasFirstPersonLastFrame;
         private LineRenderer laserLine;
         private Light laserImpactLight;
 
@@ -78,6 +89,7 @@ namespace AstroCore.Characters
         private Material runtimePlasmaBeamMat;
 
         public bool IsActivelyMining { get; private set; }
+        public bool IsFirstPersonSwinging => fpSwingTimer >= 0f;
         public int VisibleBackpackCrystalCount { get; private set; }
         public int ActiveFlyingCrystalCount => activeArcs.Count;
 
@@ -117,6 +129,7 @@ namespace AstroCore.Characters
 
         private void OnDestroy()
         {
+            if (fpPickaxeRoot != null) Destroy(fpPickaxeRoot);
             if (fxContainerRoot != null) Destroy(fxContainerRoot.gameObject);
             if (runtimeSoftParticleMat != null) Destroy(runtimeSoftParticleMat);
             if (runtimePlasmaBeamMat != null) Destroy(runtimePlasmaBeamMat);
@@ -151,6 +164,7 @@ namespace AstroCore.Characters
             TryBindBaseEvents();
             EnsureRigAndAttachments();
             UpdateHeroActionAndLookState(dt);
+            UpdateFirstPersonPickaxeAndInput(dt);
             UpdateBackpackVisualFill(dt);
             UpdateFlyingCrystalArcs(dt);
             SyncFirstPersonVisibility();
@@ -557,11 +571,12 @@ namespace AstroCore.Characters
             }
 
             bool isMoving = locomotion != null && locomotion.IsMoving;
-            MiningStation mineTarget = boundBase != null ? boundBase.ActivePlayerMiningTarget : null;
+            bool inFirstPerson = cameraRig != null && cameraRig.IsFirstPerson;
+            MiningStation mineTarget = (!inFirstPerson && boundBase != null) ? boundBase.ActivePlayerMiningTarget : null;
             bool shouldMineNow = !isMoving && mineTarget != null;
 
-            // Karakter kazmaya geldiğinde alt envanter barında Kazma otomatik olarak seçilir ve eline gelir!
-            if (InventoryHotbarUI.Instance != null)
+            // Karakter izometrikte madene geldiğinde alt envanter barında Kazma otomatik seçilir ve eline gelir!
+            if (InventoryHotbarUI.Instance != null && !inFirstPerson)
             {
                 InventoryHotbarUI.Instance.NotifyAutoMiningState(shouldMineNow);
             }
@@ -569,9 +584,11 @@ namespace AstroCore.Characters
             bool pickaxeEquipped = shouldMineNow
                 || (InventoryHotbarUI.Instance != null && InventoryHotbarUI.Instance.IsPickaxeSelected);
 
-            if (cutterToolRoot != null && cutterToolRoot.activeSelf != pickaxeEquipped)
+            // 3. şahıs eldeki kazma yalnızca izometrik modda gösterilir (FPS modunda kameraya bağlı ViewModel gösterilir)
+            bool showWorldHandPickaxe = !inFirstPerson && pickaxeEquipped;
+            if (cutterToolRoot != null && cutterToolRoot.activeSelf != showWorldHandPickaxe)
             {
-                cutterToolRoot.SetActive(pickaxeEquipped);
+                cutterToolRoot.SetActive(showWorldHandPickaxe);
             }
 
             // 1. Maden Kazma Durumu (360° küre üzerindeki tüm yönelimlerle tam uyumlu!)
@@ -707,6 +724,233 @@ namespace AstroCore.Characters
                         velocity = (Random.onUnitSphere + sparkUp * 0.85f).normalized * Random.Range(3.2f, 8.5f),
                         startSize = Random.Range(0.28f, 0.56f),
                         startLifetime = Random.Range(0.22f, 0.45f),
+                        startColor = (i % 2 == 0) ? accentCol : ColonyPalette.SparkOrange
+                    };
+                    miningSparksPs.Emit(ep, 1);
+                }
+            }
+        }
+
+        public bool TriggerFirstPersonSwingNow()
+        {
+            if (cameraRig == null || !cameraRig.IsFirstPerson) return false;
+            if (fpSwingCooldown > 0f) return false;
+
+            if (InventoryHotbarUI.Instance != null && !InventoryHotbarUI.Instance.IsPickaxeSelected)
+            {
+                InventoryHotbarUI.Instance.SelectSlot(0);
+            }
+
+            fpSwingTimer = 0f;
+            fpSwingCooldown = 0.36f;
+            fpStrikeDeliveredThisSwing = false;
+            return true;
+        }
+
+        private void EnsureFirstPersonPickaxeViewModel()
+        {
+            if (fpPickaxeRoot != null) return;
+            if (cameraRig == null) cameraRig = FindAnyObjectByType<IsometricCameraRig>();
+            Camera cam = cameraRig != null && cameraRig.TargetCamera != null ? cameraRig.TargetCamera : Camera.main;
+            if (cam == null) return;
+
+            Transform existing = cam.transform.Find("FirstPersonPickaxeViewModel");
+            if (existing != null)
+            {
+                fpPickaxeRoot = existing.gameObject;
+                fpPickaxeStrikePoint = existing.Find("PickaxeStrikePoint");
+                return;
+            }
+
+            if (miningPickaxePrefab != null)
+            {
+                fpPickaxeRoot = Instantiate(miningPickaxePrefab, cam.transform);
+                fpPickaxeRoot.name = "FirstPersonPickaxeViewModel";
+                fpPickaxeStrikePoint = fpPickaxeRoot.transform.Find("PickaxeStrikePoint");
+            }
+            else
+            {
+                fpPickaxeRoot = new GameObject("FirstPersonPickaxeViewModel");
+                fpPickaxeRoot.transform.SetParent(cam.transform, false);
+                AddAttachmentMesh("FpHandle", bevelBoxUnitMesh, fpPickaxeRoot.transform, Vector3.zero, Vector3.zero, new Vector3(0.08f, 0.52f, 0.08f), frameSlateMat, trackForFpsHide: false);
+                AddAttachmentMesh("FpHead", bevelBoxFlatMesh, fpPickaxeRoot.transform, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(0.10f, 0.10f, 0.44f), accentOrangeMat, trackForFpsHide: false);
+            }
+
+            // FPS elindeki kazma sahnedeki gölge/collider'ı bozmasın
+            Renderer[] rens = fpPickaxeRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rens.Length; i++)
+            {
+                if (rens[i] != null) rens[i].shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            fpPickaxeRoot.SetActive(false);
+        }
+
+        private void UpdateFirstPersonPickaxeAndInput(float dt)
+        {
+            if (cameraRig == null) cameraRig = FindAnyObjectByType<IsometricCameraRig>();
+            bool hudActive = UIManager.Instance == null || UIManager.Instance.CurrentScreen == UIScreenType.GameplayHUD;
+            bool inFirstPerson = hudActive && cameraRig != null && cameraRig.IsFirstPerson;
+
+            if (inFirstPerson && !wasFirstPersonLastFrame)
+            {
+                // 1. Şahsa geçince elinde kazma hazır gelsin!
+                if (InventoryHotbarUI.Instance != null && !InventoryHotbarUI.Instance.IsPickaxeSelected)
+                {
+                    InventoryHotbarUI.Instance.SelectSlot(0);
+                }
+            }
+            wasFirstPersonLastFrame = inFirstPerson;
+
+            if (fpSwingCooldown > 0f)
+            {
+                fpSwingCooldown = Mathf.Max(0f, fpSwingCooldown - dt);
+            }
+
+            if (!inFirstPerson)
+            {
+                if (fpPickaxeRoot != null && fpPickaxeRoot.activeSelf) fpPickaxeRoot.SetActive(false);
+                fpSwingTimer = -1f;
+                fpPointerDownOutsideUi = false;
+                return;
+            }
+
+            EnsureFirstPersonPickaxeViewModel();
+
+            // Sol tık / ekrana dokunma ile FPS kazma vuruşu (kamera sürüklemesi ile çakışmaz)
+            Pointer ptr = Pointer.current;
+            if (ptr != null && Time.timeScale > 0f)
+            {
+                if (ptr.press.wasPressedThisFrame)
+                {
+                    fpPointerDownOutsideUi = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
+                    fpPointerDownPos = ptr.position.ReadValue();
+
+                    // Crosshair bir madenin üzerindeyse sol tık basıldığı an anında vur!
+                    if (fpPointerDownOutsideUi && FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null)
+                    {
+                        TriggerFirstPersonSwingNow();
+                    }
+                }
+                else if (ptr.press.isPressed && fpPointerDownOutsideUi)
+                {
+                    // Crosshair madendeyken basılı tutarak ardışık kazma vuruşu (sürükleme yoksa)
+                    Vector2 cur = ptr.position.ReadValue();
+                    bool smallMove = (cur - fpPointerDownPos).sqrMagnitude <= 400f;
+                    if (smallMove && FirstPersonCrosshairUI.Instance != null && FirstPersonCrosshairUI.Instance.AimedMine != null && fpSwingCooldown <= 0f)
+                    {
+                        TriggerFirstPersonSwingNow();
+                    }
+                }
+                else if (ptr.press.wasReleasedThisFrame && fpPointerDownOutsideUi)
+                {
+                    Vector2 upPos = ptr.position.ReadValue();
+                    if ((upPos - fpPointerDownPos).sqrMagnitude <= 225f && fpSwingCooldown <= 0f)
+                    {
+                        TriggerFirstPersonSwingNow();
+                    }
+                    fpPointerDownOutsideUi = false;
+                }
+            }
+
+            bool showFpPickaxe = (InventoryHotbarUI.Instance == null || InventoryHotbarUI.Instance.IsPickaxeSelected) || fpSwingTimer >= 0f;
+            if (fpPickaxeRoot == null) return;
+            if (fpPickaxeRoot.activeSelf != showFpPickaxe) fpPickaxeRoot.SetActive(showFpPickaxe);
+            if (!showFpPickaxe) return;
+
+            // Doğal FPS tutuşu + yürüyüş salınımı + 3 aşamalı güçlü kazma sallama animasyonu
+            fpIdlePhase += dt * ((locomotion != null && locomotion.IsMoving) ? 7.5f : 2.1f);
+            float moveAmp = (locomotion != null && locomotion.IsMoving) ? 0.022f : 0.006f;
+
+            Vector3 restPos = new Vector3(0.42f + Mathf.Cos(fpIdlePhase * 0.5f) * moveAmp, -0.44f + Mathf.Sin(fpIdlePhase) * moveAmp, 0.74f);
+            Vector3 restEuler = new Vector3(10f, -76f, -8f);
+
+            if (fpSwingTimer >= 0f)
+            {
+                const float swingDuration = 0.34f;
+                fpSwingTimer += dt;
+                float u = Mathf.Clamp01(fpSwingTimer / swingDuration);
+
+                Vector3 swingOffset;
+                Vector3 swingEuler;
+
+                if (u < 0.28f)
+                {
+                    // 1) Yukarı-geri gerilme (wind-up)
+                    float t = Mathf.SmoothStep(0f, 1f, u / 0.28f);
+                    swingOffset = Vector3.Lerp(Vector3.zero, new Vector3(0.05f, 0.16f, -0.06f), t);
+                    swingEuler = Vector3.Lerp(Vector3.zero, new Vector3(-10f, 12f, -34f), t);
+                }
+                else if (u < 0.55f)
+                {
+                    // 2) Güçlü öne-aşağı vuruş (strike!)
+                    float t = Mathf.SmoothStep(0f, 1f, (u - 0.28f) / 0.27f);
+                    swingOffset = Vector3.Lerp(new Vector3(0.05f, 0.16f, -0.06f), new Vector3(-0.16f, -0.10f, 0.20f), t);
+                    swingEuler = Vector3.Lerp(new Vector3(-10f, 12f, -34f), new Vector3(14f, -18f, 64f), t);
+
+                    if (!fpStrikeDeliveredThisSwing && u >= 0.42f)
+                    {
+                        fpStrikeDeliveredThisSwing = true;
+                        DeliverFirstPersonPickaxeImpact();
+                    }
+                }
+                else
+                {
+                    // 3) Yumuşak geri toparlanma (recovery)
+                    float t = Mathf.SmoothStep(0f, 1f, (u - 0.55f) / 0.45f);
+                    swingOffset = Vector3.Lerp(new Vector3(-0.16f, -0.10f, 0.20f), Vector3.zero, t);
+                    swingEuler = Vector3.Lerp(new Vector3(14f, -18f, 64f), Vector3.zero, t);
+                }
+
+                fpPickaxeRoot.transform.localPosition = restPos + swingOffset;
+                fpPickaxeRoot.transform.localRotation = Quaternion.Euler(restEuler + swingEuler);
+                fpPickaxeRoot.transform.localScale = Vector3.one * 0.62f;
+
+                if (u >= 1f)
+                {
+                    fpSwingTimer = -1f;
+                }
+            }
+            else
+            {
+                fpPickaxeRoot.transform.localPosition = restPos;
+                fpPickaxeRoot.transform.localRotation = Quaternion.Euler(restEuler);
+                fpPickaxeRoot.transform.localScale = Vector3.one * 0.62f;
+            }
+        }
+
+        private void DeliverFirstPersonPickaxeImpact()
+        {
+            if (FirstPersonCrosshairUI.Instance == null) return;
+            MiningStation aimedMine = FirstPersonCrosshairUI.Instance.AimedMine;
+            if (aimedMine == null) return;
+
+            Vector3 hitWorld = FirstPersonCrosshairUI.Instance.AimedHitPoint;
+            if (boundBase == null) TryBindBaseEvents();
+            if (boundBase != null)
+            {
+                boundBase.PerformManualPickaxeHit(aimedMine, 1.25f);
+            }
+
+            FirstPersonCrosshairUI.Instance.TriggerHitConfirmPulse();
+
+            // Vuruş noktasında parlak kristal kıvılcımları fışkırt
+            if (miningSparksPs != null)
+            {
+                bool goldAccent = (aimedMine.Resource != null && aimedMine.Resource.name.Contains("Sulfur"))
+                    || aimedMine.name.Contains("02")
+                    || aimedMine.name.Contains("Sulfur");
+                Color accentCol = goldAccent ? ColonyPalette.CrystalGold : ColonyPalette.CrystalCyan;
+                Vector3 sparkUp = aimedMine.transform.up;
+
+                for (int i = 0; i < 14; i++)
+                {
+                    var ep = new ParticleSystem.EmitParams
+                    {
+                        position = hitWorld + Random.insideUnitSphere * 0.28f,
+                        velocity = (Random.onUnitSphere + sparkUp * 0.9f).normalized * Random.Range(3.5f, 9.0f),
+                        startSize = Random.Range(0.26f, 0.54f),
+                        startLifetime = Random.Range(0.24f, 0.46f),
                         startColor = (i % 2 == 0) ? accentCol : ColonyPalette.SparkOrange
                     };
                     miningSparksPs.Emit(ep, 1);

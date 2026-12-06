@@ -1,4 +1,5 @@
 using AstroCore.Buildings;
+using AstroCore.CameraInput;
 using AstroCore.Characters;
 using AstroCore.Core;
 using AstroCore.Data;
@@ -50,6 +51,7 @@ namespace AstroCore.UI
         private LaunchpadStation launchpad;
         private DroneHub droneHub;
         private ColonyBaseController colonyBase;
+        private IsometricCameraRig cameraRig;
 
         private Component activeTarget;
         private bool openedByManualClick;
@@ -182,6 +184,9 @@ namespace AstroCore.UI
 
         private void HandleWorldTapSelection()
         {
+            // 1. Şahıs (FPS) modunda sol tık kazma vurma aksiyonu içindir; tıklamayla kartı zorla açma
+            if (cameraRig != null && cameraRig.IsFirstPerson) return;
+
             Pointer ptr = Pointer.current;
             if (ptr == null) return;
 
@@ -358,15 +363,30 @@ namespace AstroCore.UI
             else if (activeTarget is MiningStation mine)
             {
                 string resName = mine.Resource != null ? mine.Resource.displayName : "Kristal Madeni";
-                if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  LV.{mine.Level}";
-                if (statsText != null) statsText.text = $"Kazım Hızı: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>   |   Depo: <color=#FFE066>{mine.StoredOre.ToShortString()} / {mine.MaxCapacity.ToShortString()}</color>";
+                if (!mine.HasAutomatedRig)
+                {
+                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  HAM DAMAR";
+                    if (statsText != null) statsText.text = "Durum: <color=#FFB84D>Elle Kazım (Kazma ile Vur)</color>   |   Otomasyon: <color=#94A3B8>Kurulmadı</color>";
 
-                UpdateMilestoneBar(mine.Level);
-                var q = mine.GetUpgradeQuote(buyMode);
-                SetPrimaryButton($"▲ YÜKSELT (+{q.count})\n{q.cost.ToShortString()} Kredi", q.canAfford);
-                SetSecondaryButton(
-                    mine.IsOvercharged ? $">> 2X AKTİF ({mine.OverchargeRemainingSeconds:0}s)" : ">> 2X HIZLANDIR\n(10 Saniye)",
-                    true);
+                    if (milestoneLabel != null) milestoneLabel.text = "Otomatik Kazıcı kurulduğunda bu maden kendi kendine üretim yapmaya başlar.";
+                    if (milestoneFillRect != null) milestoneFillRect.anchorMax = new Vector2(0f, 1f);
+
+                    SetPrimaryButton($"+ OTOMATİK KAZICI KUR\n{mine.RigBuildCost.ToShortString()} Kredi", mine.CanAffordAutomatedRig());
+                    bool inFps = cameraRig != null && cameraRig.IsFirstPerson;
+                    SetSecondaryButton(inFps ? ">> KAZMAYA DEVAM\n(Sol Tık ile Vur)" : ">> 1. ŞAHIS KAZI\n(Crosshair Modu)", true);
+                }
+                else
+                {
+                    if (titleText != null) titleText.text = $"{resName.ToUpperInvariant()}  ·  LV.{mine.Level}";
+                    if (statsText != null) statsText.text = $"Otomatik Kazım: <color=#58F5FF>{mine.ProductionPerSecond:0.0}/sn</color>   |   Depo: <color=#FFE066>{mine.StoredOre.ToShortString()} / {mine.MaxCapacity.ToShortString()}</color>";
+
+                    UpdateMilestoneBar(mine.Level);
+                    var q = mine.GetUpgradeQuote(buyMode);
+                    SetPrimaryButton($"▲ YÜKSELT (+{q.count})\n{q.cost.ToShortString()} Kredi", q.canAfford);
+                    SetSecondaryButton(
+                        mine.IsOvercharged ? $">> 2X AKTİF ({mine.OverchargeRemainingSeconds:0}s)" : ">> 2X HIZLANDIR\n(10 Saniye)",
+                        true);
+                }
             }
             else if (activeTarget is RefineryStation refSt)
             {
@@ -454,7 +474,7 @@ namespace AstroCore.UI
             }
             else if (activeTarget is MiningStation mine)
             {
-                upgraded = mine.TryUpgrade(buyMode);
+                upgraded = mine.HasAutomatedRig ? mine.TryUpgrade(buyMode) : mine.TryBuildAutomatedRig();
             }
             else if (activeTarget is RefineryStation refSt)
             {
@@ -497,8 +517,19 @@ namespace AstroCore.UI
             }
             else if (activeTarget is MiningStation mine)
             {
-                mine.ActivateOvercharge(10f);
-                RefreshCardUI();
+                if (!mine.HasAutomatedRig)
+                {
+                    if (cameraRig != null && !cameraRig.IsFirstPerson)
+                    {
+                        cameraRig.SetFirstPerson(true);
+                    }
+                    CloseManual();
+                }
+                else
+                {
+                    mine.ActivateOvercharge(10f);
+                    RefreshCardUI();
+                }
             }
             else if (activeTarget is RefineryStation refSt)
             {
@@ -556,6 +587,7 @@ namespace AstroCore.UI
             launchpad = FindAnyObjectByType<LaunchpadStation>();
             droneHub = FindAnyObjectByType<DroneHub>();
             colonyBase = FindAnyObjectByType<ColonyBaseController>();
+            cameraRig = FindAnyObjectByType<IsometricCameraRig>();
         }
     }
 }

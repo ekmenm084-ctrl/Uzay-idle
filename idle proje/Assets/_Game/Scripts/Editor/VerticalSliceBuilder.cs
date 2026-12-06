@@ -637,9 +637,9 @@ namespace AstroCore.EditorTools
                 out TMP_Text pName,
                 out TMP_Text pPct);
 
-            TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(544f, -18f), new Vector2(276f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "50");
-            TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(838f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "10");
-            TMP_Text fuTxt = CreateHudCurrencyBadge("FuelBadge", "FuelText", parent, new Vector2(1124f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Fuel_Exact"), "5");
+            TMP_Text crTxt = CreateHudCurrencyBadge("CreditsBadge", "CreditsText", parent, new Vector2(544f, -18f), new Vector2(276f, 86f), GetSprite(sprites, "Hud_Pill_Credits_Exact"), "0");
+            TMP_Text shTxt = CreateHudCurrencyBadge("ShardsBadge", "ShardsText", parent, new Vector2(838f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Shards_Exact"), "0");
+            TMP_Text fuTxt = CreateHudCurrencyBadge("FuelBadge", "FuelText", parent, new Vector2(1124f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Fuel_Exact"), "0");
             TMP_Text goTxt = CreateHudCurrencyBadge("GoldBadge", "GoldText", parent, new Vector2(1410f, -18f), new Vector2(268f, 86f), GetSprite(sprites, "Hud_Pill_Gold_Exact"), "0");
 
             // Sağ Üst Duraklatma (Pause) Butonu - üst kapsüllerle aynı hizada
@@ -648,6 +648,7 @@ namespace AstroCore.EditorTools
             view.WireReferences(pName, pPct, progSlider, crTxt, shTxt, fuTxt, goTxt, null, null, null, null, null, null, null, null, null, null, null, pauseBtn);
             CharacterSystemBuilder.BuildOrUpdateMovementControlUI(parent);
             BuildInventoryHotbarUI(parent, sprites);
+            BuildFirstPersonCrosshairUI(parent);
             BuildBuildingInteractionSheet(parent, sprites);
             BuildBaseDoorPromptUI(parent, sprites);
         }
@@ -1791,6 +1792,108 @@ namespace AstroCore.EditorTools
             }
 
             hotbarUi.WireSlots(slotRefs);
+        }
+
+        private static void BuildFirstPersonCrosshairUI(Transform hudParent)
+        {
+            var ctrlGo = new GameObject("FirstPersonCrosshairController");
+            ctrlGo.transform.SetParent(hudParent, false);
+            var ctrlRt = ctrlGo.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = Vector2.zero;
+            ctrlRt.anchorMax = Vector2.one;
+            ctrlRt.offsetMin = Vector2.zero;
+            ctrlRt.offsetMax = Vector2.zero;
+
+            var crosshairUi = ctrlGo.AddComponent<FirstPersonCrosshairUI>();
+
+            var rootGo = new GameObject("CrosshairCenterRoot");
+            rootGo.transform.SetParent(ctrlGo.transform, false);
+            var rootRt = rootGo.AddComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rootRt.pivot = new Vector2(0.5f, 0.5f);
+            rootRt.anchoredPosition = Vector2.zero;
+            rootRt.sizeDelta = new Vector2(280f, 80f);
+
+            var dotContainerGo = new GameObject("DotContainer");
+            dotContainerGo.transform.SetParent(rootGo.transform, false);
+            var dotRt = dotContainerGo.AddComponent<RectTransform>();
+            dotRt.anchorMin = new Vector2(0.5f, 0.5f);
+            dotRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRt.pivot = new Vector2(0.5f, 0.5f);
+            dotRt.anchoredPosition = Vector2.zero;
+            dotRt.sizeDelta = new Vector2(14f, 14f);
+
+            Sprite dotSprite = CreateCircleDotSprite();
+
+            var outlineImg = dotContainerGo.AddComponent<UnityEngine.UI.Image>();
+            outlineImg.sprite = dotSprite;
+            outlineImg.color = new Color(0.02f, 0.05f, 0.10f, 0.78f);
+            outlineImg.raycastTarget = false;
+
+            var coreGo = new GameObject("DotCore");
+            coreGo.transform.SetParent(dotContainerGo.transform, false);
+            var coreRt = coreGo.AddComponent<RectTransform>();
+            coreRt.anchorMin = new Vector2(0.5f, 0.5f);
+            coreRt.anchorMax = new Vector2(0.5f, 0.5f);
+            coreRt.pivot = new Vector2(0.5f, 0.5f);
+            coreRt.anchoredPosition = Vector2.zero;
+            coreRt.sizeDelta = new Vector2(8f, 8f);
+            var coreImg = coreGo.AddComponent<UnityEngine.UI.Image>();
+            coreImg.sprite = dotSprite;
+            coreImg.color = Color.white;
+            coreImg.raycastTarget = false;
+
+            TMP_Text promptTxt = CreateLabel(
+                "CrosshairTargetPrompt", rootGo.transform, "",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -14f), new Vector2(280f, 28f),
+                17, TextAlignmentOptions.Top);
+            promptTxt.fontStyle = FontStyles.Bold;
+            promptTxt.color = new Color(0.90f, 0.98f, 1.00f, 0.96f);
+            promptTxt.outlineWidth = 0.22f;
+            promptTxt.outlineColor = new Color(0.02f, 0.06f, 0.12f, 0.95f);
+            promptTxt.gameObject.SetActive(false);
+
+            crosshairUi.WireReferences(rootGo, dotRt, outlineImg, coreImg, promptTxt);
+        }
+
+        private static Sprite CreateCircleDotSprite()
+        {
+            const string path = "Assets/_Game/Art/UI/Hud_Crosshair_Dot.asset";
+            Sprite existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (existing != null) return existing;
+
+            const int sz = 32;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                name = "Tex_CrosshairDot",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            float c = (sz - 1) * 0.5f;
+            var pixels = new Color32[sz * sz];
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - c) / c;
+                    float dy = (y - c) / c;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01((0.92f - r) / 0.16f);
+                    pixels[y * sz + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+
+            AssetDatabase.CreateAsset(tex, "Assets/_Game/Art/UI/Tex_CrosshairDot.asset");
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+            sp.name = "Hud_Crosshair_Dot";
+            AssetDatabase.CreateAsset(sp, path);
+            EditorUtility.SetDirty(tex);
+            EditorUtility.SetDirty(sp);
+            return sp;
         }
 
         private static UnityEngine.UI.Button CreateModePill(string name, Transform parent, Vector2 topRightPos, string label, out UnityEngine.UI.Image bgImg, float width = 52f)

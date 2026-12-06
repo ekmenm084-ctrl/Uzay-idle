@@ -389,19 +389,8 @@ namespace AstroCore.EditorTools
             MiningStation mine2 = mine2Go.GetComponent<MiningStation>();
             AssignMiningReferences(mine2, miningCfg, iron, mine2Go.transform.Find("DroneHoverPoint"), 1, true);
 
-            // 5. Başlangıç Otonom Drone Filosu (2 Drone)
+            // 5. Başlangıçta Otonom Drone Yoktur (Oyuncu ilerledikçe Hangar'dan üretebilir)
             var drones = new List<DroneController>();
-            Vector3[] spawnPositions = { new Vector3(-1.2f, 2.4f, 0.5f) * s, new Vector3(1.2f, 2.4f, -0.5f) * s };
-            for (int i = 0; i < spawnPositions.Length; i++)
-            {
-                var droneGo = (GameObject)PrefabUtility.InstantiatePrefab(dronePrefab, colonyRoot.transform);
-                droneGo.name = $"HarvesterDrone_{i + 1:00}";
-                droneGo.transform.position = spawnPositions[i];
-                droneGo.transform.localScale = Vector3.one * s;
-                DroneController controller = droneGo.GetComponent<DroneController>();
-                AssignDroneReferences(controller, droneCfg, droneGo.transform);
-                drones.Add(controller);
-            }
 
             // 6. DroneHub Bağlantıları
             hub.Configure(droneCfg, refinery, new[] { mine1, mine2 }, drones, dronePrefab.GetComponent<DroneController>());

@@ -26,7 +26,7 @@ namespace AstroCore.SaveSystem
     [Serializable]
     public sealed class GameSaveData
     {
-        public int saveVersion = 1;
+        public int saveVersion = 2;
         public long lastSaveUtcTicks;
 
         // Ekonomi
@@ -42,12 +42,13 @@ namespace AstroCore.SaveSystem
         // Yükseltmeler ve Bina Seviyeleri
         public int miningSpeedLevel = 1;
         public int cargoCapacityLevel = 1;
-        public int droneHangarLevel = 1;
+        public int droneHangarLevel = 0;
         public int flightThrustersLevel = 1;
         public int mine01Level = 1;
         public int mine02Level = 1;
         public int refineryLevel = 1;
         public int launchpadLevel = 1;
+        public List<string> automatedMineNames = new List<string>();
 
         // Gezegen İlerlemesi ve Seçili 3D Karakter
         public string activePlanetId = "DESERT-01";
@@ -69,6 +70,7 @@ namespace AstroCore.SaveSystem
     {
         public static SaveManager Instance { get; private set; }
 
+        private const int CurrentSaveVersion = 2;
         private const string SaveFileName = "astrocore_save.json";
         private const float AutoSaveIntervalSeconds = 20f;
 
@@ -191,7 +193,14 @@ namespace AstroCore.SaveSystem
             {
                 string json = File.ReadAllText(SaveFilePath);
                 GameSaveData data = JsonUtility.FromJson<GameSaveData>(json);
-                if (data == null) return;
+                if (data == null || data.saveVersion < CurrentSaveVersion)
+                {
+                    // Eski sürümden kalan varlıkları/ilerlemeyi temiz sıfırlama ile yeni sürüme geçir
+                    ResetAllProgress();
+                    ApplySettings(Settings);
+                    SaveNow();
+                    return;
+                }
 
                 if (EconomyManager.Instance != null)
                 {
@@ -205,7 +214,7 @@ namespace AstroCore.SaveSystem
                 {
                     UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.MiningSpeed, data.miningSpeedLevel);
                     UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.CargoCapacity, data.cargoCapacityLevel);
-                    UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, data.droneHangarLevel);
+                    UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, Mathf.Max(0, data.droneHangarLevel));
                     UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.FlightThrusters, Mathf.Max(1, data.flightThrustersLevel));
                 }
 
@@ -232,15 +241,20 @@ namespace AstroCore.SaveSystem
                     ApplySettings(Settings);
                 }
 
-                double estRate = 4d * (UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d);
-                double mult = PlanetManager.Instance != null && PlanetManager.Instance.ActivePlanet != null
-                    ? PlanetManager.Instance.ActivePlanet.incomeMultiplier
-                    : 1d;
-
-                PendingOfflineReward = OfflineEarningsCalculator.Calculate(data.lastSaveUtcTicks, DateTime.UtcNow, estRate, mult);
-                if (PendingOfflineReward.ShouldShowPopup)
+                // Çevrimdışı kazanç yalnızca en az bir otomatik kazıcı kurulmuşsa hesaplanır
+                int autoCount = data.automatedMineNames != null ? data.automatedMineNames.Count : 0;
+                if (autoCount > 0)
                 {
-                    OnOfflineRewardReady?.Invoke(PendingOfflineReward);
+                    double estRate = autoCount * 2.5d * (UpgradeManager.Instance != null ? UpgradeManager.Instance.MiningSpeedMultiplier : 1d);
+                    double mult = PlanetManager.Instance != null && PlanetManager.Instance.ActivePlanet != null
+                        ? PlanetManager.Instance.ActivePlanet.incomeMultiplier
+                        : 1d;
+
+                    PendingOfflineReward = OfflineEarningsCalculator.Calculate(data.lastSaveUtcTicks, DateTime.UtcNow, estRate, mult);
+                    if (PendingOfflineReward.ShouldShowPopup)
+                    {
+                        OnOfflineRewardReady?.Invoke(PendingOfflineReward);
+                    }
                 }
             }
             catch (Exception ex)
@@ -294,15 +308,32 @@ namespace AstroCore.SaveSystem
             {
                 UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.MiningSpeed, 1);
                 UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.CargoCapacity, 1);
-                UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, 1);
+                UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.DroneHangar, 0);
+                UpgradeManager.Instance.SetLevelForRestore(UpgradeCategory.FlightThrusters, 1);
+            }
+
+            MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
+            for (int i = 0; i < mines.Length; i++)
+            {
+                if (mines[i] != null)
+                {
+                    mines[i].SetAutomatedRigForRestore(false);
+                    mines[i].SetLevel(1);
+                }
             }
         }
 
         private static void CaptureBuildingLevels(GameSaveData data)
         {
+            data.automatedMineNames.Clear();
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
+                if (mines[i].HasAutomatedRig)
+                {
+                    data.automatedMineNames.Add(mines[i].name);
+                }
+
                 if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
                     data.mine02Level = mines[i].Level;
                 else
@@ -318,9 +349,12 @@ namespace AstroCore.SaveSystem
 
         private static void RestoreBuildingLevels(GameSaveData data)
         {
+            var autoSet = new HashSet<string>(data.automatedMineNames ?? new List<string>());
             MiningStation[] mines = FindObjectsByType<MiningStation>(FindObjectsSortMode.None);
             for (int i = 0; i < mines.Length; i++)
             {
+                mines[i].SetAutomatedRigForRestore(autoSet.Contains(mines[i].name));
+
                 if (mines[i].name.Contains("02") || mines[i].transform.position.x > 0f)
                     mines[i].SetLevel(Mathf.Max(1, data.mine02Level));
                 else

@@ -111,22 +111,32 @@ namespace AstroCore.UI
                     ? customDisplayTitle
                     : (miningStation.Resource != null ? miningStation.Resource.displayName : "Maden Kuyusu");
 
-                if (headerText != null) headerText.text = $"{title} · Lv.{miningStation.Level}";
-                fill = miningStation.FillRatio;
-
-                if (miningStation.IsOvercharged)
+                if (!miningStation.HasAutomatedRig)
                 {
-                    barCol = new Color(0.25f, 1.00f, 0.58f, 1f);
-                    if (statusText != null) statusText.text = $">> 2X HIZ ({miningStation.OverchargeRemainingSeconds:0}s) · {miningStation.ProductionPerSecond:0.0}/sn";
-                }
-                else if (miningStation.IsStorageFull)
-                {
-                    barCol = new Color(1.00f, 0.42f, 0.28f, 1f);
-                    if (statusText != null) statusText.text = "DEPO DOLU!";
+                    if (headerText != null) headerText.text = $"{title} · Ham Damar";
+                    fill = 0f;
+                    barCol = new Color(1.00f, 0.70f, 0.24f, 1f);
+                    if (statusText != null) statusText.text = $"Kazma ile Kaz · Kazıcı Kur: {miningStation.RigBuildCost.ToShortString()} Cr";
                 }
                 else
                 {
-                    if (statusText != null) statusText.text = $"{miningStation.StoredOre.ToShortString()} / {miningStation.MaxCapacity.ToShortString()} ({miningStation.ProductionPerSecond:0.0}/sn)";
+                    if (headerText != null) headerText.text = $"{title} · Lv.{miningStation.Level}";
+                    fill = miningStation.FillRatio;
+
+                    if (miningStation.IsOvercharged)
+                    {
+                        barCol = new Color(0.25f, 1.00f, 0.58f, 1f);
+                        if (statusText != null) statusText.text = $">> 2X HIZ ({miningStation.OverchargeRemainingSeconds:0}s) · {miningStation.ProductionPerSecond:0.0}/sn";
+                    }
+                    else if (miningStation.IsStorageFull)
+                    {
+                        barCol = new Color(1.00f, 0.42f, 0.28f, 1f);
+                        if (statusText != null) statusText.text = "DEPO DOLU!";
+                    }
+                    else
+                    {
+                        if (statusText != null) statusText.text = $"{miningStation.StoredOre.ToShortString()} / {miningStation.MaxCapacity.ToShortString()} ({miningStation.ProductionPerSecond:0.0}/sn)";
+                    }
                 }
             }
             else if (refineryStation != null)

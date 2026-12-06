@@ -79,7 +79,7 @@ namespace AstroCore.Drones
             for (int i = 0; i < miningStations.Count; i++)
             {
                 MiningStation station = miningStations[i];
-                if (station == null || !station.IsUnlocked) continue;
+                if (station == null || !station.IsUnlocked || !station.HasAutomatedRig) continue;
                 if (station.StoredOre <= BigNumber.Zero) continue;
 
                 float dist = Vector3.Distance(transform.position, station.transform.position);
